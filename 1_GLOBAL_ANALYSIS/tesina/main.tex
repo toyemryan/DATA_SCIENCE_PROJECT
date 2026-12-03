@@ -965,6 +965,358 @@ i capitoli successivi, in particolare per la classificazione, il clustering e il
 
 % ==================== CAPITOLO 3 - CLASSIFICAZIONE ====================
 \chapter{CLASSIFICAZIONE}
+\label{cap:classificazione}
+
+In questo capitolo vengono presentati due task di classificazione binaria supervisionata sviluppati sui dati relativi alla qualità dell'aria della regione Campania. Il primo task, denominato "T1 - Frazione fine del particolato", consiste nello stabilire se in un dato giorno e in una data stazione prevalga la frazione fine o grossolana del particolato servendosi soltanto di NO2, CO, C6H6, O3 e del periodo dell'anno. Il secondo, denominato "T2 - Sensore virtuale per l'ozono", punta a stimare se la concentrazione giornaliera di ozono superi la soglia sanitaria indicata dall’Organizzazione mondiale della sanità, osservando unicamente NO2, PM10, CO, C6H6 e il mese, in modo tale da poter fornire un'indicazione nelle stazioni prive di analizzatore dedicato all'ozono.
+
+Entrambi i task sono stati sviluppati in Python con le librerie pandas, numpy, scikit-learn, matplotlib e seaborn. Poiché la struttura sperimentale è condivisa, la Sezione~\ref{sec:impostazione} descrive prima gli aspetti comuni, mentre le Sezioni~\ref{sec:t1} e~\ref{sec:t2} entrano nel dettaglio di ciascun task. Il capitolo si chiude con un bilancio complessivo e con alcune possibili estensioni.
+
+\section{Impostazione sperimentale comune}\label{sec:impostazione}
+
+In entrambi i task l'unità di analisi è la coppia stazione-giorno, con valori giornalieri ottenuti come media delle misure orarie e ritenuti validi solo se basati su almeno 18 ore su 24, cioè sul 75\% delle misure attese. Le concentrazioni di CO, fornite in mg/m$^3$, sono state convertite in $\mu$g/m$^3$ per uniformarle agli altri inquinanti.
+
+Poiché i dati formano una serie temporale per ciascuna stazione, la suddivisione in training e test è stata fatta in ordine cronologico, con gli anni 2023-2025 per l'addestramento e il 2026 per la valutazione. Una suddivisione casuale avrebbe infatti posto giorni consecutivi della stessa stazione, fortemente autocorrelati, sia nel training sia nel test, rendendo i risultati ottimistici. Questa scelta ha però una conseguenza di cui tenere conto. Il test comprende i mesi da gennaio a ottobre e quindi non include novembre e dicembre, mentre il training contiene anni completi, con l'eccezione del 2023 che inizia a marzo. Questo aspetto influenza la distribuzione delle classi nel test e verrà ripreso per ciascun task.
+
+I target sono binari e definiti tramite soglie esterne al dataset, descritte e motivate nelle sezioni relative ai singoli task. Questa scelta presenta il vantaggio di basarsi su criteri con un preciso significato fisico o sanitario e di essere indipendente dallo specifico campione analizzato, ma ciò non garantisce il bilanciamento delle classi, come avviene nel secondo task. Per ovviare a questo problema, laddove supportato dall'algoritmo, è stato impostato il parametro \texttt{class\_weight="balanced"} e, accanto all'accuracy, vengono riportate metriche più adatte a valutare prestazioni su dati sbilanciati.
+
+I valori mancanti sono stati imputati con la mediana, più robusta della media in presenza di distribuzioni asimmetriche. Per i modelli sensibili alla scala, cioè k-NN, regressione logistica e SVM, le feature sono state riscalate con \texttt{RobustScaler}, che usa mediana e scarto interquartile ed è quindi adatto a dati con valori estremi, come i picchi giornalieri di CO oltre 18.000 $\mu$g/m$^3$ a fronte di una mediana di poche centinaia. Albero di decisione, Random Forest e Naive Bayes sono stati addestrati senza scalatura. Imputazione e scalatura sono inserite in una \texttt{Pipeline} e vengono apprese solo sui dati di addestramento.
+
+I modelli confrontati sono k-NN, regressione logistica, Naive Bayes gaussiano, albero di decisione, Random Forest e SVM con kernel RBF. 
+
+Gli iperparametri sono stati selezionati tramite \texttt{GridSearchCV} esplorando le configurazioni riportate in Tabella~\ref{tab:griglie}, con l'obiettivo di massimizzare la metrica F1 macro su cinque fold generati con \texttt{TimeSeriesSplit}. Questa strategia costituisce una variante della validazione incrociata specifica per serie temporali, in cui ogni insieme di validazione segue cronologicamente i dati di addestramento. Il modello finale di ciascun task è stato scelto esclusivamente in base alle prestazioni in validazione, riservando i dati di test a un'unica valutazione conclusiva.
+
+\begin{table}[htbp]
+\centering
+\caption{Griglie di iperparametri esplorate con \texttt{GridSearchCV}.}
+\label{tab:griglie}
+\begin{tabular}{lp{9.5cm}}
+\toprule
+Modello & Iperparametri e valori \\
+\midrule
+k-NN & \texttt{n\_neighbors} = 5, 15, 31, 61 e \texttt{weights} = \texttt{uniform}, \texttt{distance} \\
+Regressione logistica & \texttt{C} = 0,01, 0,1, 1, 10 \\
+Naive Bayes gaussiano & \texttt{var\_smoothing} = $10^{-9}$, $10^{-7}$, $10^{-5}$ \\
+Albero di decisione & \texttt{max\_depth} = 3, 5, 8 e \texttt{min\_samples\_leaf} = 10, 50, 100 \\
+Random Forest & \texttt{n\_estimators} = 300 (fisso), \texttt{max\_depth} = 5, 10, \texttt{None} e \texttt{min\_samples\_leaf} = 5, 20 \\
+SVM (kernel RBF) & \texttt{C} = 0,1, 1, 10 e \texttt{gamma} = \texttt{scale} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La valutazione usa accuracy, precision, recall, F1 macro e AUC (area sotto la curva ROC), calcolata dalle probabilità stimate o, per l'SVM, dalla funzione di decisione. Quando le classi del test non sono bilanciate viene aggiunta la balanced accuracy, cioè la media delle recall delle due classi. Tutti i risultati sono confrontati con un classificatore banale che assegna sempre la classe prevalente nel test. Infine, per capire quanto le prestazioni dipendano dalla stagionalità, ciascun task prevede una prova senza le variabili del mese e un'analisi dell'accuratezza mese per mese.
+
+\section{T1 - Frazione fine del particolato}\label{sec:t1}
+
+\subsection{Obiettivo e definizione del target}
+
+Il particolato atmosferico viene misurato in due frazioni dimensionali, il PM10, che comprende le particelle con diametro inferiore a 10 $\mu$m, e il PM2.5, relativo alle sole particelle più fini. Il loro rapporto indica quanta parte della massa totale sia costituita da particelle fini e rappresenta un utile indicatore per identificare le sorgenti emissive prevalenti. Valori alti sono tipici del particolato emesso da combustione, come il traffico veicolare e il riscaldamento domestico, e di quello secondario, formato in atmosfera da gas precursori. Valori bassi indicano invece la prevalenza di particelle grossolane, prodotte da risollevamento di polveri, usura di freni e pneumatici, attività edilizie, sale marino e trasporto di polveri desertiche. Il task consiste nello stabilire, dalla sola composizione gassosa dell'aria e dal periodo dell'anno, se in un dato giorno e in una data stazione prevalga la frazione fine o quella grossolana.
+
+Per il rapporto PM2.5/PM10 non esistono soglie normative, ma la letteratura lo utilizza come indicatore della natura delle sorgenti. Lo studio di Harr et al. \textit{Seasonal Changes in Urban PM2.5 Hotspots and Sources from Low-Cost Sensors}, attribuisce a sorgenti antropiche da combustione, come i gas di scarico dei veicoli e il riscaldamento delle abitazioni, valori superiori a 0,6, e osservano che valori inferiori a 0,5 si registrano tipicamente in primavera ed estate. Lo studio di Drăgoi et al. \textit{Analysis of the PM2.5/PM10 Ratio in Three Urban Areas of Northeastern Romania}, riporta che sotto il valore di 0,5 predominano le particelle grossolane, in genere di origine naturale, come polvere trasportata, erosione del suolo e polveri fugitive. In base a queste indicazioni il target vale 1 quando il rapporto giornaliero supera 0,6 (frazione fine) e 0 quando è inferiore a 0,5 (frazione grossolana). I giorni con rapporto tra 0,5 e 0,6, che corrispondono al 24\% dei dati, costituiscono una zona intermedia di sorgenti miste per la quale la letteratura non fornisce un'attribuzione e per questo motivo sono stati esclusi. Questa scelta riduce l'incertezza delle etichette vicino alla soglia, ma implica che i risultati valgano per i giorni con una composizione già netta e non per quelli ambigui. Le due soglie hanno inoltre un valore indicativo, dato che il rapporto varia con il sito e con le condizioni meteorologiche.
+
+Sono stati esclusi anche i giorni con PM10 inferiore a 5 $\mu$g/m$^3$, dove il rapporto tra due quantità molto piccole è dominato dal rumore di misura, e quelli con rapporto superiore a 1,2, fisicamente non plausibili perché il PM2.5 è un sottoinsieme del PM10. Il dataset comprende 34 stazioni, con 19.282 osservazioni di training e 5.952 di test. La classe fine rappresenta il 50\% del training e il 43\% del test. La differenza è dovuta al fatto che il test non comprende novembre e dicembre, mesi in cui il rapporto è mediamente più alto (Figura~\ref{fig:t1_target}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{t1_target.png}
+\caption{Distribuzione del rapporto PM2.5/PM10 nel training con le soglie di 0,5 e 0,6 e zona intermedia esclusa, e mediana mensile del rapporto.}
+\label{fig:t1_target}
+\end{figure}
+
+\subsection{Feature e dataset}
+
+Le feature sono NO2, CO, C6H6, O3 e il mese codificato in forma ciclica tramite seno e coseno, in modo che dicembre e gennaio risultino vicini. I primi tre inquinanti sono traccianti di traffico e combustione, mentre l'ozono riflette irraggiamento ed età della massa d'aria ed è quindi in parte legato alla stagione. L'SO2 è stato scartato perché mancante nel 60\% dei casi, mentre CO (41\% di valori mancanti), C6H6 (35\%) e O3 (49\%) sono stati mantenuti e imputati. La correlazione massima tra le feature è pari a 0,54, quindi nessuna è stata eliminata per ridondanza.
+
+\subsection{Risultati}
+
+La Tabella~\ref{tab:t1_risultati} riporta le prestazioni sul test set. Il classificatore banale ottiene un'accuracy di 0,57 e un F1 macro di 0,36. Tutti i modelli lo superano, con F1 macro tra 0,72 e 0,75 per cinque modelli su sei e AUC tra 0,74 e 0,79. Il modello scelto sulla base dell'F1 medio ottenuto in validazione è la regressione logistica, che sul test raggiunge F1 macro 0,75 e AUC 0,79 e risulta anche il migliore in termini di F1 macro. Le differenze con Random Forest (F1 0,74, AUC 0,79) e SVM (F1 0,74, AUC 0,78) sono troppo piccole per essere considerate significative. Il Naive Bayes è il peggiore, con una recall sulla frazione fine di appena 0,37. Questo è in parte coerente con la sua ipotesi di indipendenza condizionata, che qui è solo approssimativamente valida perché NO2, CO e C6H6 derivano dalle stesse sorgenti di traffico e combustione e tendono a variare insieme.
+
+\begin{table}[htbp]
+\centering
+\caption{T1 - Prestazioni sul test set (classe positiva, frazione fine).}
+\label{tab:t1_risultati}
+\begin{tabular}{lcccccc}
+\toprule
+Modello & F1 CV & Accuracy & Precision & Recall & F1 macro & ROC AUC \\
+\midrule
+k-NN & 0,650 & 0,739 & 0,740 & 0,595 & 0,724 & 0,764 \\
+\textbf{Regressione logistica (scelto)} & 0,668 & 0,762 & 0,755 & 0,654 & 0,752 & 0,792 \\
+Naive Bayes & 0,651 & 0,675 & 0,739 & 0,367 & 0,626 & 0,744 \\
+Albero di decisione & 0,648 & 0,748 & 0,747 & 0,618 & 0,735 & 0,768 \\
+Random Forest & 0,655 & 0,751 & 0,740 & 0,640 & 0,740 & 0,792 \\
+SVM & 0,665 & 0,758 & 0,784 & 0,595 & 0,742 & 0,785 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Gli iperparametri selezionati sono riportati in Tabella~\ref{tab:t1_param}. 
+
+\begin{table}[htbp]
+\centering
+\caption{T1 - Iperparametri selezionati in validazione.}
+\label{tab:t1_param}
+\begin{tabular}{lp{9.5cm}}
+\toprule
+Modello & Iperparametri selezionati \\
+\midrule
+k-NN & \texttt{n\_neighbors} = 61, \texttt{weights} = \texttt{distance} \\
+Regressione logistica & \texttt{C} = 0,01 \\
+Naive Bayes gaussiano & \texttt{var\_smoothing} = $10^{-5}$ \\
+Albero di decisione & \texttt{max\_depth} = 8, \texttt{min\_samples\_leaf} = 50 \\
+Random Forest & \texttt{max\_depth} = \texttt{None}, \texttt{min\_samples\_leaf} = 20 \\
+SVM (kernel RBF) & \texttt{C} = 1, \texttt{gamma} = \texttt{scale} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Il report della regressione logistica mostra un comportamento leggermente asimmetrico. La frazione grossolana è riconosciuta con recall di 0,84 e F1 di 0,80, mentre la frazione fine ha precision 0,76 ma recall 0,65 e F1 0,70. Dalla matrice di confusione (Figura~\ref{fig:t1_val}) risulta che su 2.534 giorni a prevalenza fine 1.656 sono riconosciuti e 878 vengono classificati come grossolani, mentre su 3.418 giorni a prevalenza grossolana 2.881 sono corretti e 537 sono falsi allarmi. Le curve ROC dei sei modelli sono molto ravvicinate, a eccezione del Naive Bayes che risulta inferiore.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{t1_valutazione.png}
+\caption{T1 - Matrice di confusione del modello scelto e curve ROC dei sei modelli sul test set.}
+\label{fig:t1_val}
+\end{figure}
+
+\subsection{Discussione dei risultati}
+
+Per capire quanta parte del risultato derivi dalla composizione chimica dell'aria è stato ripetuto l'addestramento senza le feature del mese. Come mostra la Tabella~\ref{tab:t1_senza_mese}, l'F1 macro scende a valori compresi tra 0,59 e 0,68 e l'AUC tra 0,69 e 0,73. Con la regressione logistica la recall sulla frazione fine passa da 0,65 a 0,52 e l'F1 su quella classe da 0,70 a 0,60. Anche l'importanza delle feature nella Random Forest conferma questo quadro, dato che le due componenti del mese insieme pesano circa il 42\% del totale (Figura~\ref{fig:t1_imp}), più di qualunque singolo inquinante.
+
+\begin{table}[htbp]
+\centering
+\caption{T1 - F1 macro e ROC AUC sul test set con e senza le feature del mese.}
+\label{tab:t1_senza_mese}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{F1 macro} & \multicolumn{2}{c}{ROC AUC} \\
+Modello & con mese & senza mese & con mese & senza mese \\
+\midrule
+k-NN & 0,724 & 0,662 & 0,764 & 0,700 \\
+Regressione logistica & 0,752 & 0,680 & 0,792 & 0,724 \\
+Naive Bayes & 0,626 & 0,589 & 0,744 & 0,685 \\
+Albero di decisione & 0,735 & 0,629 & 0,768 & 0,696 \\
+Random Forest & 0,740 & 0,664 & 0,792 & 0,728 \\
+SVM & 0,742 & 0,648 & 0,785 & 0,719 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.6\textwidth]{t1_importanza.png}
+\caption{T1 - Importanza delle feature nella Random Forest.}
+\label{fig:t1_imp}
+\end{figure}
+
+L'analisi per mese (Tabella~\ref{tab:t1_mesi}) mostra che in quasi tutti i mesi l'accuratezza del modello coincide con quella di un predittore che assegna sempre la classe prevalente del mese. L'accuratezza elevata di maggio (0,88) o di settembre (0,83) non indica quindi una buona capacità discriminante, perché in quei mesi la frazione fine riguarda solo il 13-16\% dei giorni. Il guadagno apprezzabile si osserva soltanto in aprile e in ottobre, mesi di transizione tra stagione fredda e calda in cui il calendario da solo non basta a decidere la classe. Il modello ha dunque appreso soprattutto la stagionalità del rapporto, alto in inverno e basso in primavera ed estate, mentre la variabilità che resta all'interno di ciascun mese viene spiegata solo in minima parte dai gas misurati.
+
+\begin{table}[htbp]
+\centering
+\caption{T1 - Accuratezza per mese sul test set. L'accuratezza costante è quella di un predittore che assegna sempre la classe prevalente del mese, riportata solo come termine di confronto.}
+\label{tab:t1_mesi}
+\begin{tabular}{lccc}
+\toprule
+Mese & Quota classe 1 & Accuracy modello & Accuracy costante \\
+\midrule
+Gennaio & 0,752 & 0,755 & 0,752 \\
+Febbraio & 0,695 & 0,700 & 0,695 \\
+Marzo & 0,838 & 0,834 & 0,838 \\
+Aprile & 0,504 & 0,585 & 0,504 \\
+Maggio & 0,125 & 0,883 & 0,875 \\
+Giugno & 0,172 & 0,827 & 0,828 \\
+Luglio & 0,133 & 0,865 & 0,867 \\
+Agosto & 0,334 & 0,666 & 0,666 \\
+Settembre & 0,162 & 0,833 & 0,838 \\
+Ottobre & 0,475 & 0,576 & 0,525 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+I risultati contenuti hanno diverse cause di natura scientifica, legate sia ai dati sia al fenomeno.
+
+\begin{itemize}
+\item Il rapporto PM2.5/PM10 dipende in modo decisivo da variabili meteorologiche e da sorgenti non presenti nel dataset. In inverno le inversioni termiche e la stabilità atmosferica accumulano il particolato fine, come osservato dallo studio di Harr et al. \textit{Seasonal Changes in Urban PM2.5 Hotspots and Sources from Low-Cost Sensors}, l'umidità ne modifica la massa per crescita igroscopica, il vento e la siccità favoriscono il risollevamento delle polveri grossolane, mentre le intrusioni di polvere sahariana, frequenti nel Mediterraneo, e il sale marino nelle stazioni costiere aumentano la componente grossolana indipendentemente dai gas misurati.
+\item I gas disponibili sono traccianti indiretti. NO2, CO e C6H6 segnalano traffico e combustione, ma una quota rilevante del particolato fine è secondaria, cioè si forma in ore o giorni a partire da precursori gassosi come ossidi di azoto, anidride solforosa e composti organici, anche lontano dal luogo di emissione. Le concentrazioni locali dei gas e la massa fine misurata nello stesso giorno non sono quindi sincronizzate. Il particolato grossolano non ha invece alcun tracciante gassoso tra le variabili usate, e questo spiega perché il modello riconosca maggiormente questa classe.
+\item Le stazioni sono molto eterogenee per tipologia, vicinanza al traffico, al mare o a sorgenti industriali, e il rapporto PM2.5/PM10 può quindi differire sensibilmente da un sito all'altro, ma nessuna informazione sulla stazione è fornita al modello.
+\item Le medie giornaliere cancellano il ciclo diurno delle sorgenti, come i picchi di traffico e l'accensione serale del riscaldamento, che differenziano nettamente le due frazioni.
+\end{itemize}
+
+Sei algoritmi molto diversi tra loro convergono su valori di F1 e AUC vicini, il che indica che il limite non risiede nel metodo di classificazione ma nell'informazione contenuta nelle variabili.
+
+\section{T2 - Sensore virtuale per l'ozono}\label{sec:t2}
+
+\subsection{Obiettivo e definizione del target}
+
+Il task consiste nel costruire un sensore virtuale che stimi se in un dato giorno la concentrazione di ozono superi la soglia sanitaria dell'Organizzazione mondiale della sanità, usando gli inquinanti disponibili in tutte le stazioni, cioè NO2, PM10, CO e C6H6, insieme al mese. Un modello di questo tipo potrebbe fornire un'informazione indicativa nei punti privi di analizzatore.
+
+Dal punto di vista fisico l'ozono è un inquinante secondario. Non viene emesso direttamente ma si forma per reazioni fotochimiche tra ossidi di azoto e composti organici volatili in presenza di radiazione solare. In prossimità delle sorgenti di traffico viene però anche consumato dal monossido di azoto, con una reazione che produce NO2, per cui a livello locale ozono e biossido di azoto risultano anticorrelati. Questa relazione cambia con la stagione, perché in inverno prevale il consumo di ozono da parte dell'NO, mentre in estate la formazione fotochimica è più intensa.
+
+\subsection{Calcolo della MDA8}
+
+La grandezza con cui standard normativi e linee guida sanitarie esprimono l'esposizione a breve termine all'ozono è la massima media mobile su 8 ore giornaliera, indicata con MDA8 (\textit{maximum daily 8-hour mean}). La direttiva 2008/50/CE del Parlamento europeo e del Consiglio (Allegato VII) ne definisce il calcolo in tre passaggi. Dalle concentrazioni orarie si ricavano le medie mobili su otto ore consecutive, aggiornate a ogni ora. Ogni media viene attribuita al giorno in cui termina la finestra di otto ore. Per ciascun giorno si conserva infine il valore massimo tra le medie attribuite. Gli Allegati VII e XI stabiliscono inoltre quando il dato è valido, ovvero quando una media su otto ore si basa su almeno 6 valori orari su 8 e quando la MDA8 di un giorno deriva da almeno 18 medie mobili su 24, in entrambi i casi il 75\% del totale.
+
+Il calcolo è stato eseguito separatamente per ogni stazione. Per prima cosa le misure orarie di ozono sono state riportate su una sequenza oraria continua, in cui le ore senza misura sono state indicate come valori mancanti, così che ogni finestra copra esattamente otto ore. Su questa sequenza è stata calcolata la media mobile su otto ore consecutive, accettata solo se basata su almeno sei valori. Ogni media è stata poi attribuita al giorno in cui termina la finestra, e per ogni giorno è stato conservato il valore massimo, accettato solo se ottenuto da almeno 18 medie mobili. Si ottiene così una MDA8 valida per 21.357 coppie stazione-giorno.
+
+\subsection{Scelta della soglia}
+
+Per l'ozono le \textit{Global air quality guidelines} pubblicate nel 2021 dall'Organizzazione mondiale della sanità fissano a 100 $\mu$g/m$^3$ il livello di MDA8 da non superare, con un percentile del 99\% che corrisponde a 3-4 giorni di superamento all'anno. Il giorno con MDA8 superiore alla soglia è quindi l'unità elementare con cui viene valutato il rispetto della linea guida, per cui prevedere il superamento nel singolo giorno corrisponde a prevedere l'evento considerato. Va però precisato che la linea guida si riferisce al numero di giorni di superamento in un anno e non al singolo giorno. Nel task la soglia viene usata per etichettare ogni giorno come con o senza superamento, e questo non equivale a verificare il rispetto della linea guida su base annua.
+
+Il target vale 1 quando la MDA8 supera 100 $\mu$g/m$^3$, il che avviene nel 15,4\% dei giorni del training (circa 1.900 osservazioni) e nel 23,7\% dei giorni del test. La classe positiva è quindi meno frequente di quella negativa, ma abbastanza numerosa per addestrare e valutare i modelli.
+
+\subsection{Feature e dataset}
+
+Le feature sono NO2, PM10, CO, C6H6 e il mese in forma ciclica. L'NO2 è la variabile chimicamente più legata all'ozono, mentre PM10, CO e C6H6 indicano l'intensità delle emissioni locali e, nel caso del particolato, le condizioni di accumulo. Dopo aver conservato i giorni con MDA8 valida e con valori validi di NO2 e PM10 restano 20 stazioni, con 12.545 osservazioni di training e 4.113 di test, mentre CO e C6H6 vengono imputati. L'SO2, mancante nel 64\% dei casi, è stato escluso perché deriva soprattutto da sorgenti industriali e dalla combustione di combustibili contenenti zolfo e non partecipa in modo diretto ai processi fotochimici dell'ozono. CO e C6H6, assenti rispettivamente nel 64\% e nel 51\% del training, sono stati invece mantenuti nonostante i valori mancanti perché sono traccianti del traffico e, come precursori dell'ozono, hanno un legame fisico con la grandezza da stimare. La correlazione massima tra le feature è 0,66.
+
+Le classi sono sbilanciate, con la classe 1 al 15\% nel training e al 24\% nel test. Questa differenza dipende da due fattori. Il primo riguarda i mesi coperti. Il training include anche novembre e dicembre, quando i superamenti sono praticamente assenti, mentre il test si ferma a ottobre e contiene quindi proporzionalmente più mesi caldi. Il secondo fattore è l'andamento del 2026, in cui i superamenti di primavera sono stati più frequenti rispetto ai tre anni precedenti (Figura~\ref{fig:t2_target}). Il classificatore banale che assegna sempre la classe bassa ottiene un'accuracy di 0,76 ma una balanced accuracy di 0,50 e un F1 macro di 0,43. Per questo, oltre all'accuracy, vengono riportate la balanced accuracy e la recall della classe positiva, e nei modelli che lo prevedono (regressione logistica, albero, Random Forest e SVM) è stato impostato \texttt{class\_weight="balanced"}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{t2_target.png}
+\caption{T2 - Distribuzione della MDA8 dell'ozono nel training con la soglia dell'OMS, e quota di giorni con MDA8 superiore a 100 $\mu$g/m$^3$ per mese e anno.}
+\label{fig:t2_target}
+\end{figure}
+
+\subsection{Risultati}
+
+La Tabella~\ref{tab:t2_risultati} riassume le prestazioni sul test set. Il modello scelto sulla validazione è la Random Forest, che ottiene F1 macro 0,64, balanced accuracy 0,68 e AUC 0,77. La classe alta è riconosciuta con una recall di 0,65 ma precision di appena 0,41, mentre la classe bassa ha recall 0,71 e precision 0,87. Dalla matrice di confusione (Figura~\ref{fig:t2_val}) risulta che su 973 giorni di superamento 629 sono stati correttamente identificati e 344 no, mentre su 3.140 giorni senza superamento, 2.217 sono corretti e 923 sono falsi allarmi. 
+ 
+La bassa precision è legata allo sbilanciamento delle classi. I giorni senza superamento sono molto più numerosi, quindi anche una quota non trascurabile di essi classificata erroneamente (circa il 29\%) genera molti falsi allarmi (923), più dei superamenti correttamente individuati (629).
+L'albero di decisione e la regressione logistica raggiungono un'AUC di 0,75, mentre k-NN, Naive Bayes e SVM sono più deboli. Il k-NN ottiene un'accuracy di 0,76, pari a quella del classificatore banale, ma una recall di appena 0,20, e mostra quanto l'accuracy sia fuorviante in questo contesto.
+
+\begin{table}[htbp]
+\centering
+\caption{T2 - Prestazioni sul test set (classe positiva, MDA8 superiore a 100 $\mu$g/m$^3$).}
+\label{tab:t2_risultati}
+\begin{tabular}{lccccccc}
+\toprule
+Modello & F1 CV & Acc. & Bal. acc. & Prec. & Recall & F1 macro & AUC \\
+\midrule
+k-NN & 0,558 & 0,759 & 0,566 & 0,476 & 0,201 & 0,569 & 0,672 \\
+Regressione logistica & 0,611 & 0,638 & 0,690 & 0,374 & 0,789 & 0,611 & 0,751 \\
+Naive Bayes & 0,610 & 0,714 & 0,627 & 0,407 & 0,461 & 0,621 & 0,680 \\
+Albero di decisione & 0,559 & 0,679 & 0,664 & 0,390 & 0,634 & 0,625 & 0,751 \\
+\textbf{Random Forest (scelto)} & 0,617 & 0,692 & 0,676 & 0,405 & 0,646 & 0,638 & 0,766 \\
+SVM & 0,505 & 0,575 & 0,627 & 0,323 & 0,728 & 0,551 & 0,641 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{t2_valutazione.png}
+\caption{T2 - Matrice di confusione del modello scelto e curve ROC dei sei modelli sul test set.}
+\label{fig:t2_val}
+\end{figure}
+
+Gli iperparametri selezionati sono riportati in Tabella~\ref{tab:t2_param}. Tra i modelli, quelli ad albero (albero di decisione e Random Forest) sembrano i più adatti. Il motivo è che l'effetto dell'NO2 sull'ozono non è sempre lo stesso. Vicino alle sorgenti di traffico l'NO2 riduce l'ozono, mentre su scala regionale ne favorisce la formazione, e il peso dei due effetti cambia con la stagione. Un albero può gestire questa variabilità perché applica regole diverse a gruppi di giorni diversi, mentre un modello lineare usa un solo coefficiente per l'NO2.
+
+\begin{table}[htbp]
+\centering
+\caption{T2 - Iperparametri selezionati in validazione.}
+\label{tab:t2_param}
+\begin{tabular}{lp{9.5cm}}
+\toprule
+Modello & Iperparametri selezionati \\
+\midrule
+k-NN & \texttt{n\_neighbors} = 5, \texttt{weights} = \texttt{distance} \\
+Regressione logistica & \texttt{C} = 0,01 \\
+Naive Bayes gaussiano & \texttt{var\_smoothing} = $10^{-5}$ \\
+Albero di decisione & \texttt{max\_depth} = 5, \texttt{min\_samples\_leaf} = 10 \\
+Random Forest & \texttt{max\_depth} = \texttt{None}, \texttt{min\_samples\_leaf} = 5 \\
+SVM (kernel RBF) & \texttt{C} = 10, \texttt{gamma} = \texttt{scale} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\subsection{Discussione dei risultati}
+
+Il mese è la variabile dominante. Nella Random Forest le due componenti del mese pesano circa il 51\% dell'importanza totale, contro il 17\% dell'NO2 e il 15\% del PM10 (Figura~\ref{fig:t2_imp}), e senza di esse le prestazioni calano nettamente. Come mostra la Tabella~\ref{tab:t2_senza_mese}, la Random Forest scende a F1 macro 0,57 e AUC 0,64, la regressione logistica a F1 0,47 e AUC 0,55, e gli altri modelli a valori di F1 compresi tra 0,43 e 0,51, cioè vicini a quelli del classificatore banale. Gli inquinanti da soli non bastano quindi a stabilire se in un giorno si superi la soglia.
+
+
+\begin{table}[htbp]
+\centering
+\caption{T2 - F1 macro e ROC AUC sul test set con e senza le feature del mese.}
+\label{tab:t2_senza_mese}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{F1 macro} & \multicolumn{2}{c}{ROC AUC} \\
+Modello & con mese & senza mese & con mese & senza mese \\
+\midrule
+k-NN & 0,569 & 0,497 & 0,672 & 0,554 \\
+Regressione logistica & 0,611 & 0,467 & 0,751 & 0,549 \\
+Naive Bayes & 0,621 & 0,495 & 0,680 & 0,544 \\
+Albero di decisione & 0,625 & 0,512 & 0,751 & 0,624 \\
+Random Forest & 0,638 & 0,568 & 0,766 & 0,640 \\
+SVM & 0,551 & 0,432 & 0,641 & 0,504 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.6\textwidth]{t2_importanza.png}
+\caption{T2 - Importanza delle feature nella Random Forest.}
+\label{fig:t2_imp}
+\end{figure}
+
+L'analisi per mese (Tabella~\ref{tab:t2_mesi}) mostra che il modello segue soprattutto la stagione. Da gennaio a marzo i superamenti sono quasi assenti e il modello li esclude correttamente, con un'accuratezza tra 0,92 e 1,00. Da giugno ad agosto, quando superano la soglia dal 35\% al 50\% dei giorni, il modello ne individua quasi tutti (recall tra 0,87 e 0,94), ma segnala come a rischio anche la gran parte degli altri giorni, e per questo l'accuratezza scende a 0,40-0,52. In aprile e maggio, con circa il 30\% di giorni sopra soglia, riconosce appena un superamento su quattro (recall 0,26-0,27), e in ottobre non ne individua nessuno. Il modello riproduce quindi il ciclo stagionale dell'ozono, ma distingue poco i singoli giorni all'interno della stessa stagione.
+
+\begin{table}[htbp]
+\centering
+\caption{T2 - Risultati per mese sul test set per il modello scelto.}
+\label{tab:t2_mesi}
+\begin{tabular}{lccc}
+\toprule
+Mese & Quota classe 1 & Accuracy & Recall classe 1 \\
+\midrule
+Gennaio & 0,002 & 0,998 & 0,000 \\
+Febbraio & 0,008 & 0,982 & 0,000 \\
+Marzo & 0,036 & 0,915 & 0,125 \\
+Aprile & 0,295 & 0,572 & 0,274 \\
+Maggio & 0,319 & 0,620 & 0,257 \\
+Giugno & 0,352 & 0,401 & 0,874 \\
+Luglio & 0,502 & 0,523 & 0,932 \\
+Agosto & 0,456 & 0,472 & 0,942 \\
+Settembre & 0,247 & 0,610 & 0,398 \\
+Ottobre & 0,101 & 0,890 & 0,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le ragioni di questi risultati sono di natura scientifica e legate sia ai dati sia al fenomeno.
+
+\begin{itemize}
+\item I superamenti della soglia dell'OMS sono episodi fotochimici che dipendono dalle condizioni meteorologiche, cioè radiazione solare, temperatura, altezza dello strato di rimescolamento e stagnazione delle masse d'aria, tutte assenti dal dataset. Inoltre l'ozono è un inquinante regionale che resta in atmosfera per giorni, e la sua concentrazione in una stazione dipende anche da emissioni avvenute lontano e il giorno prima, che gli inquinanti misurati localmente nello stesso giorno non descrivono. Per questo, in estate, quando l'ozono è elevato in modo diffuso, le feature aggiungono poco rispetto al solo calendario.
+\item L'effetto dell'NO2 è ambiguo, perché a livello locale riduce l'ozono mentre a scala regionale ne favorisce la produzione. Il modello può sfruttare questa relazione soprattutto nei mesi freddi, quando prevale il consumo di ozono da parte dell'NO, e molto meno in estate, quando coesistono i due regimi.
+\item La rarità della classe positiva limita la precision. Con circa un giorno su quattro sopra soglia, un modello che vuole individuare la maggior parte dei superamenti finisce per segnalarne molti anche tra i giorni che non li hanno, ed è il compromesso visibile nella differenza tra recall (0,65) e precision (0,41) del modello scelto. I modelli che non permettono di bilanciare i pesi delle classi, come il k-NN, tendono invece a rilevare pochi superamenti.
+\item Le medie giornaliere delle feature sono una sintesi povera per questo inquinante, che ha un ciclo diurno marcato con massimo pomeridiano e minimo notturno dovuto a titolazione e deposizione. Stazioni vicine al traffico possono avere una media bassa pur raggiungendo picchi elevati nelle ore di sole.
+\item CO e C6H6 mancano rispettivamente nel 64\% e nel 51\% delle osservazioni di training. L'imputazione con la mediana riduce l'informazione fornita proprio dai due traccianti più legati al traffico.
+\item Esiste una deriva temporale. Nel 2026 la quota di giorni sopra soglia in aprile e maggio supera quella degli anni precedenti, così il modello lavora in condizioni diverse da quelle di addestramento.
+\end{itemize}
+
+Il modello è stato infine verificato su cinque stazioni escluse dall'addestramento, che rappresentano lo scenario d'uso reale di un sensore virtuale. In questo caso la Random Forest raggiunge F1 macro 0,66 e AUC 0,80, valori in linea con quelli ottenuti sull'intero test, e lo stesso vale per l'albero di decisione (F1 0,66 e AUC 0,80). Il k-NN e l'SVM rilevano invece pochissimi superamenti, con recall di 0,15 e 0,02. Il test comprende solo 757 osservazioni, con il 20\% di giorni sopra soglia, e va considerato indicativo. Non emerge un calo evidente sulle stazioni nuove, ma cinque stazioni non bastano per capire se il modello funzioni allo stesso modo su stazioni di traffico e di fondo, dove il consumo dell'ozono da parte dell'NO è molto diverso.
+
+\section{Conclusioni}
+
+La Tabella~\ref{tab:conclusioni} riassume i risultati dei due task.
+
+\begin{table}[htbp]
+\centering
+\caption{Sintesi dei risultati dei due task per il modello scelto in validazione.}
+\label{tab:conclusioni}
+\begin{tabular}{lcccc}
+\toprule
+Task & Modello & F1 macro & AUC & F1 macro senza mese \\
+\midrule
+T1 - Frazione fine & Regressione logistica & 0,75 & 0,79 & 0,68 \\
+T2 - Ozono sopra 100 $\mu$g/m$^3$ & Random Forest & 0,64 & 0,77 & 0,57 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In entrambi i casi i modelli superano nettamente il classificatore banale ma restano su prestazioni moderate, e i sei algoritmi confrontati convergono su valori simili, soprattutto nel primo task. Questo suggerisce che a limitare le prestazioni non sia tanto l'algoritmo, ma le informazioni disponibili, cioè misure chimiche giornaliere che descrivono solo in parte i fenomeni da prevedere. Quando la componente stagionale viene tolta, i due task scendono a valori di F1 macro compresi tra 0,57 e 0,68. Nel primo task l'esclusione della zona intermedia riduce l'ambiguità delle etichette e favorisce le prestazioni, mentre nel secondo la rarità dei superamenti della soglia sanitaria rende il problema più duro e fa emergere con chiarezza il peso del fattore stagionale. Il confronto mostra inoltre che la classificazione funziona meglio quando la grandezza da prevedere è legata in modo diretto ai traccianti disponibili, come il rapporto tra le frazioni del particolato e i gas di combustione, e peggio quando dipende da processi fotochimici e meteorologici non osservati.
+
+Per migliorare i risultati sarebbe necessario arricchire il dataset con variabili meteorologiche come temperatura, radiazione solare, vento, altezza dello strato di rimescolamento e precipitazioni, e con la tipologia di ciascuna stazione. Sarebbe inoltre utile usare i dati orari invece delle medie giornaliere, così da conservare il ciclo giornaliero, e includere come feature le concentrazioni dei giorni precedenti.
 
 % ==================== CAPITOLO 4 - CLUSTERING ====================
 \chapter{CLUSTERING}
