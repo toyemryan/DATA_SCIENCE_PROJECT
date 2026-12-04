@@ -6,6 +6,9 @@
 **/data/processed/
 **/cache/
 
+# .env usato per API key
+*.env
+
 # Python / Jupyter
 __pycache__/
 *.pyc
