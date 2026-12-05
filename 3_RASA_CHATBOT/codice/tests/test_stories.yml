@@ -1,0 +1,189 @@
+version: "3.1"
+stories:
+- story: conversazione completa IT (ciao iniziale e finale)
+  steps:
+  - user: |
+      ciao
+    intent: saluto
+  - action: action_saluta
+  - user: |
+      parlami del [beagle](razza)
+    intent: info_razza
+  - action: action_info_razza
+  - user: |
+      grazie
+    intent: ringraziamento
+  - action: action_ringrazia
+  - user: |
+      come si cura un [persiano](razza)?
+    intent: cura_razza
+  - action: action_cura_razza
+  - user: |
+      [cani](animale) che [abbaiano](caratteristica) [poco](livello)
+    intent: cerca_razze
+  - action: action_cerca_razze
+  - user: |
+      ciao, a presto
+    intent: congedo
+  - action: action_congedo
+
+- story: conversazione completa EN
+  steps:
+  - user: |
+      hello
+    intent: saluto
+  - action: action_saluta
+  - user: |
+      tell me about the [beagle](razza)
+    intent: info_razza
+  - action: action_info_razza
+  - user: |
+      thanks
+    intent: ringraziamento
+  - action: action_ringrazia
+  - user: |
+      bye
+    intent: congedo
+  - action: action_congedo
+
+- story: confronto con entrambe le razze nel primo messaggio
+  steps:
+  - user: |
+      confronta [husky](razza) e [labrador](razza)
+    intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+  - active_loop: null
+  - action: action_confronta_razze
+
+- story: confronto con una sola razza
+  steps:
+  - user: |
+      confronta il [beagle](razza)
+    intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+  - user: |
+      il [persiano](razza)
+    intent: informa
+  - action: form_confronto
+  - active_loop: null
+  - action: action_confronta_razze
+
+- story: confronto con razza fuori dalle lookup table (chiede la specie)
+  steps:
+  - user: |
+      compare the [beagle](razza)
+    intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+  - user: |
+      [Kooikerhondje](razza)
+    intent: informa
+  - action: form_confronto
+  - user: |
+      it's a [dog](animale)
+    intent: informa
+  - action: form_confronto
+  - active_loop: null
+  - action: action_confronta_razze
+
+- story: stessa razza due volte
+  steps:
+  - user: |
+      confronta il [beagle](razza)
+    intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+  - user: |
+      [beagle](razza)
+    intent: informa
+  - action: form_confronto
+  - user: |
+      [labrador](razza)
+    intent: informa
+  - action: form_confronto
+  - active_loop: null
+  - action: action_confronta_razze
+
+- story: aiuto durante il form
+  steps:
+  - user: |
+      confronta il [beagle](razza)
+    intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+  - user: |
+      cosa sai fare?
+    intent: aiuto
+  - action: action_aiuto
+  - action: form_confronto
+  - user: |
+      il [persiano](razza)
+    intent: informa
+  - action: form_confronto
+  - active_loop: null
+  - action: action_confronta_razze
+
+- story: annulla durante il form
+  steps:
+  - user: |
+      confronta il [beagle](razza)
+    intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+  - user: |
+      lascia stare
+    intent: annulla
+  - action: action_deactivate_loop
+  - active_loop: null
+  - action: action_annulla
+
+- story: ringraziamento durante il form
+  steps:
+  - user: |
+      confronta il [beagle](razza)
+    intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+  - user: |
+      grazie
+    intent: ringraziamento
+  - action: action_ringrazia
+  - action: form_confronto
+  - user: |
+      il [persiano](razza)
+    intent: informa
+  - action: form_confronto
+  - active_loop: null
+  - action: action_confronta_razze
+
+- story: messaggio fuori tema durante il form
+  steps:
+  - user: |
+      confronta il [beagle](razza)
+    intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+  - user: |
+      che tempo fa oggi?
+    intent: fuori_tema
+  - action: action_fallback
+  - action: form_confronto
+  - user: |
+      il [persiano](razza)
+    intent: informa
+  - action: form_confronto
+  - active_loop: null
+  - action: action_confronta_razze
+
+- story: info con scelta
+  steps:
+  - user: |
+      parlami del [retriever](razza)
+    intent: info_razza
+  - action: action_info_razza
+  - user: |
+      il secondo
+    intent: scegli_opzione
+  - action: action_scegli_opzione

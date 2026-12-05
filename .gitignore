@@ -33,3 +33,10 @@ struttura.txt
 *.synctex.gz
 *.fls
 *.fdb_latexmk
+
+# Rasa chatbot: contatore chiamate API (solo timestamp), modelli e risultati generati
+**/usage/
+3_RASA_CHATBOT/codice/models/
+3_RASA_CHATBOT/codice/.rasa/
+3_RASA_CHATBOT/codice/results/
+3_RASA_CHATBOT/codice/.pytest_cache/

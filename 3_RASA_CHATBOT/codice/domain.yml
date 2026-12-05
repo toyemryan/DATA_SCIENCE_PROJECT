@@ -1,0 +1,152 @@
+version: "3.1"
+
+session_config:
+  session_expiration_time: 60
+  carry_over_slots_to_new_session: false
+
+intents:
+  - saluto
+  - congedo
+  - ringraziamento
+  - aiuto
+  - info_razza
+  - confronta_razze
+  - cerca_razze
+  - cura_razza
+  - scegli_opzione
+  - informa
+  - annulla
+  - fuori_tema
+  - nlu_fallback
+
+entities:
+  - razza
+  - animale
+  - caratteristica
+  - livello
+
+slots:
+  lingua:
+    type: categorical
+    values: [it, en]
+    initial_value: it
+    influence_conversation: false
+    mappings:
+      - type: custom
+  # disambiguazione: solo i NOMI mostrati all'utente, nessun dato API
+  razze_candidate:
+    type: list
+    influence_conversation: false
+    mappings:
+      - type: custom
+  specie_candidate:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: custom
+  richiesta_pendente:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: custom
+  caratteristica_pendente:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: custom
+  # form_confronto (estrazione in validate_form_confronto)
+  razza_1:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: custom
+  razza_2:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: custom
+  specie_1:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: custom
+  specie_2:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: custom
+
+forms:
+  form_confronto:
+    # specie_1 / specie_2 vengono aggiunti dinamicamente (required_slots)
+    # solo se la specie non si ricava dalle lookup table.
+    required_slots:
+      - razza_1
+      - razza_2
+
+responses:
+  utter_ask_razza_1:
+    - condition:
+        - type: slot
+          name: lingua
+          value: en
+      text: "Which breeds do you want to compare?"
+    - text: "Quali razze vuoi confrontare?"
+
+  utter_ask_razza_2:
+    - condition:
+        - type: slot
+          name: lingua
+          value: en
+      text: "Which breed should I compare {razza_1} with?"
+    - text: "Con quale razza vuoi confrontare {razza_1}?"
+
+  utter_ask_specie_1:
+    - condition:
+        - type: slot
+          name: lingua
+          value: en
+      text: "Is {razza_1} a dog or a cat?"
+      buttons:
+        - title: "Dog"
+          payload: '/informa{"animale": "cane"}'
+        - title: "Cat"
+          payload: '/informa{"animale": "gatto"}'
+    - text: "{razza_1} è un cane o un gatto?"
+      buttons:
+        - title: "Cane"
+          payload: '/informa{"animale": "cane"}'
+        - title: "Gatto"
+          payload: '/informa{"animale": "gatto"}'
+
+  utter_ask_specie_2:
+    - condition:
+        - type: slot
+          name: lingua
+          value: en
+      text: "Is {razza_2} a dog or a cat?"
+      buttons:
+        - title: "Dog"
+          payload: '/informa{"animale": "cane"}'
+        - title: "Cat"
+          payload: '/informa{"animale": "gatto"}'
+    - text: "{razza_2} è un cane o un gatto?"
+      buttons:
+        - title: "Cane"
+          payload: '/informa{"animale": "cane"}'
+        - title: "Gatto"
+          payload: '/informa{"animale": "gatto"}'
+
+actions:
+  - action_saluta
+  - action_congedo
+  - action_ringrazia
+  - action_aiuto
+  - action_info_razza
+  - action_cura_razza
+  - action_cerca_razze
+  - action_scegli_opzione
+  - action_confronta_razze
+  - action_fallback
+  - action_annulla
+  - validate_form_confronto

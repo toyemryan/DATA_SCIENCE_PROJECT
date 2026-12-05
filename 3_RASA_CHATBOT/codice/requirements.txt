@@ -1,0 +1,8 @@
+# Ambiente separato con Python 3.10 (Rasa 3.6 non supporta Python > 3.10):
+#   uv venv --python 3.10 .venv
+#   uv pip install --python .venv/bin/python -r requirements.txt
+rasa==3.6.21
+rasa-sdk==3.6.2
+requests
+python-dotenv
+pytest

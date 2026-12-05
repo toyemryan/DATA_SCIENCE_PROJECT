@@ -1,0 +1,149 @@
+# Elenco scritto a mano (conoscenza generale, NON scaricato dalle API).
+version: "3.1"
+nlu:
+- lookup: razza_gatto
+  examples: |
+    - Abyssinian
+    - Aegean
+    - American Bobtail
+    - American Curl
+    - American Shorthair
+    - American Wirehair
+    - Arabian Mau
+    - Asian
+    - Australian Mist
+    - Balinese
+    - Bambino
+    - Bengal
+    - Birman
+    - Bombay
+    - Brazilian Shorthair
+    - British Longhair
+    - British Shorthair
+    - Burmese
+    - Burmilla
+    - Chartreux
+    - Chausie
+    - Cornish Rex
+    - Cymric
+    - Devon Rex
+    - Donskoy
+    - Egyptian Mau
+    - European Burmese
+    - Exotic Shorthair
+    - Havana Brown
+    - Himalayan
+    - Japanese Bobtail
+    - Khao Manee
+    - Korat
+    - LaPerm
+    - Lykoi
+    - Maine Coon
+    - Manx
+    - Munchkin
+    - Nebelung
+    - Norwegian Forest
+    - Ocicat
+    - Oriental
+    - Persian
+    - Peterbald
+    - Pixiebob
+    - Ragamuffin
+    - Ragdoll
+    - Russian Blue
+    - Savannah
+    - Scottish Fold
+    - Selkirk Rex
+    - Siamese
+    - Siberian
+    - Singapura
+    - Snowshoe
+    - Somali
+    - Sphynx
+    - Tonkinese
+    - Toyger
+    - Turkish Angora
+    - Turkish Van
+
+- synonym: Persian
+  examples: |
+    - persiano
+    - persiani
+    - persians
+- synonym: Siamese
+  examples: |
+    - siamesi
+    - siamese cat
+- synonym: Norwegian Forest
+  examples: |
+    - gatto delle foreste norvegesi
+    - foreste norvegesi
+    - norvegese delle foreste
+    - norwegian forest cat
+- synonym: Chartreux
+  examples: |
+    - certosino
+- synonym: Russian Blue
+  examples: |
+    - blu di russia
+- synonym: Birman
+  examples: |
+    - sacro di birmania
+    - birmano sacro
+- synonym: Burmese
+  examples: |
+    - birmano
+    - burmese cat
+- synonym: Sphynx
+  examples: |
+    - gatto nudo
+    - sfinge
+    - sphinx
+- synonym: Turkish Angora
+  examples: |
+    - angora turco
+    - angora
+- synonym: Turkish Van
+  examples: |
+    - van turco
+- synonym: Bengal
+  examples: |
+    - bengala
+    - bengalese
+    - bengal cat
+- synonym: Siberian
+  examples: |
+    - siberiano
+    - gatto siberiano
+- synonym: Abyssinian
+  examples: |
+    - abissino
+    - abissini
+- synonym: Himalayan
+  examples: |
+    - himalayano
+- synonym: Exotic Shorthair
+  examples: |
+    - esotico
+    - esotico a pelo corto
+    - exotic
+- synonym: Oriental
+  examples: |
+    - orientale
+- synonym: Somali
+  examples: |
+    - somalo
+- synonym: Egyptian Mau
+  examples: |
+    - mau egiziano
+- synonym: British Shorthair
+  examples: |
+    - british
+    - british a pelo corto
+- synonym: Scottish Fold
+  examples: |
+    - scottish
+- synonym: Maine Coon
+  examples: |
+    - mainecoon
+    - maine coon cat

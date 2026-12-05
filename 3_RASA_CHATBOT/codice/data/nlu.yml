@@ -1,0 +1,699 @@
+version: "3.1"
+
+nlu:
+# ---------------------------------------------------------------------------
+# Conversazione
+# ---------------------------------------------------------------------------
+- intent: saluto
+  examples: |
+    - ciao
+    - ciao!
+    - buongiorno
+    - buonasera
+    - salve
+    - ehi ciao
+    - ciao bot
+    - buongiorno a te
+    - salve, come va?
+    - ehilà
+    - hey ciao come stai
+    - ciao, ci sei?
+    - buon pomeriggio
+    - hi
+    - hello
+    - hey
+    - hi there
+    - hello bot
+    - good morning
+    - good evening
+    - hey there
+    - hiya
+    - hello, are you there?
+    - good afternoon
+    - howdy
+
+- intent: congedo
+  examples: |
+    - ciao ciao
+    - ciao, a presto
+    - a presto
+    - arrivederci
+    - alla prossima
+    - ci vediamo
+    - ciao alla prossima
+    - devo andare, ciao
+    - buona giornata
+    - buona serata
+    - addio
+    - ok basta così, ciao
+    - per ora è tutto, arrivederci
+    - bye
+    - goodbye
+    - bye bye
+    - see you
+    - see you later
+    - talk to you later
+    - have a nice day
+    - that's all, bye
+    - i have to go, bye
+    - see ya
+    - farewell
+    - catch you later
+    - take care, bye
+    - bye, take care of yourself
+    - ciao, stammi bene
+
+- intent: ringraziamento
+  examples: |
+    - grazie
+    - grazie mille
+    - grazie!
+    - ti ringrazio
+    - gentilissimo
+    - grazie tante
+    - perfetto grazie
+    - ok grazie
+    - molto utile, grazie
+    - sei stato utile
+    - grazie per l'aiuto
+    - thanks
+    - thank you
+    - thanks a lot
+    - thank you so much
+    - cheers
+    - great, thanks
+    - ok thanks
+    - very helpful, thank you
+    - thanks for the help
+    - much appreciated
+    - many thanks
+
+- intent: aiuto
+  examples: |
+    - aiuto
+    - cosa sai fare?
+    - cosa puoi fare
+    - come funzioni?
+    - che domande posso farti?
+    - mi aiuti?
+    - come ti uso
+    - quali sono le tue funzioni
+    - non so cosa chiederti
+    - dammi qualche esempio
+    - cosa mi puoi dire
+    - istruzioni
+    - help
+    - what can you do?
+    - how do you work?
+    - what can i ask you?
+    - can you help me?
+    - how do i use you
+    - show me some examples
+    - what are your features
+    - i don't know what to ask
+    - instructions please
+    - what do you know?
+    - quali argomenti gestisci?
+    - che tipo di richieste capisci?
+    - which topics can you handle?
+
+- intent: annulla
+  examples: |
+    - annulla
+    - lascia stare
+    - lascia perdere
+    - non importa
+    - stop
+    - basta
+    - annulla il confronto
+    - non voglio più confrontare
+    - cambio idea
+    - fermati
+    - niente, lascia stare
+    - cancel
+    - never mind
+    - forget it
+    - stop it
+    - cancel the comparison
+    - i changed my mind
+    - nevermind
+    - drop it
+    - abort
+    - non mi serve più
+    - non ho più bisogno del confronto
+    - no grazie, lascia stare
+    - i don't need it anymore
+    - no thanks, forget it
+
+- intent: fuori_tema
+  examples: |
+    - che tempo fa oggi?
+    - chi ha vinto la partita?
+    - raccontami una barzelletta
+    - quanto fa 2 più 2
+    - qual è la capitale della francia?
+    - consigliami un film
+    - che ore sono?
+    - parlami dei cavalli
+    - come si cucina la pasta?
+    - quanto costa un biglietto del treno
+    - chi è il presidente della repubblica
+    - ti piace la musica?
+    - what's the weather like?
+    - who won the match?
+    - tell me a joke
+    - what is 2 plus 2
+    - what's the capital of france?
+    - recommend me a movie
+    - what time is it?
+    - tell me about horses
+    - how do i cook pasta?
+    - who is the president
+    - do you like music?
+    - how much is a train ticket
+    - previsioni meteo per domani
+    - domani piove?
+    - chi vincerà il campionato?
+    - will it be sunny this weekend?
+    - what's the forecast for tomorrow?
+    - who will win the league?
+
+# ---------------------------------------------------------------------------
+# Info su una razza
+# ---------------------------------------------------------------------------
+- intent: info_razza
+  examples: |
+    - parlami del [beagle](razza)
+    - dimmi qualcosa sul [golden retriever](razza)
+    - informazioni sul [pastore tedesco](razza)
+    - cosa sai del [persiano](razza)?
+    - vorrei sapere di più sul [maine coon](razza)
+    - com'è il [siamese](razza)?
+    - descrivimi il [labrador](razza)
+    - quanto [vive](caratteristica) un [persiano](razza)?
+    - quanto [pesa](caratteristica) un [chihuahua](razza)?
+    - quanto è [alto](caratteristica) un [alano](razza)?
+    - il [beagle](razza) [abbaia](caratteristica) molto?
+    - quanto [miagola](caratteristica) un [siamese](razza)?
+    - il [ragdoll](razza) [perde pelo](caratteristica)?
+    - il [border collie](razza) è [intelligente](caratteristica)?
+    - il [bassotto](razza) va d'accordo con i [bambini](caratteristica)?
+    - il [maine coon](razza) è [giocherellone](caratteristica)?
+    - quanto è [energico](caratteristica) un [husky](razza)?
+    - da dove [viene](caratteristica) il [bengala](razza)?
+    - il [carlino](razza) è facile da [addestrare](caratteristica)?
+    - quanti anni [vive](caratteristica) il [gatto](animale) [sacro di birmania](razza)?
+    - parlami del [cane](animale) [lagotto romagnolo](razza)
+    - info sul [gatto](animale) [certosino](razza)
+    - scheda del [rottweiler](razza)
+    - [boxer](razza)
+    - il [dobermann](razza) è [protettivo](caratteristica)?
+    - il [san bernardo](razza) fa [bava](caratteristica)?
+    - [abyssinian](razza) info
+    - tell me about the [beagle](razza)
+    - what do you know about [huskies](razza)?
+    - info about the [golden retriever](razza)
+    - describe the [persian](razza)
+    - what is the [maine coon](razza) like?
+    - how long does a [persian](razza) [live](caratteristica)?
+    - how much does a [chihuahua](razza) [weigh](caratteristica)?
+    - how [tall](caratteristica) is a [great dane](razza)?
+    - does the [beagle](razza) [bark](caratteristica) a lot?
+    - is the [siamese](razza) [talkative](caratteristica)?
+    - does the [ragdoll](razza) [shed](caratteristica)?
+    - is the [border collie](razza) [smart](caratteristica)?
+    - is the [dachshund](razza) good with [kids](caratteristica)?
+    - is the [bengal](razza) [playful](caratteristica)?
+    - how [energetic](caratteristica) is a [siberian husky](razza)?
+    - where does the [abyssinian](razza) come [from](caratteristica)?
+    - is the [pug](razza) easy to [train](caratteristica)?
+    - tell me about the [dog](animale) [cane corso](razza)
+    - info on the [cat](animale) [russian blue](razza)
+    - [sphynx](razza) facts
+    - does a [saint bernard](razza) [drool](caratteristica)?
+    - what's the [lifespan](caratteristica) of a [labrador](razza)?
+    - com'è il carattere del [dalmata](razza)?
+    - quanto [vive](caratteristica) un [dalmata](razza)?
+    - i [dalmati](razza) sono [giocherelloni](caratteristica)?
+    - informazioni sul [pastore australiano](razza)
+    - quanto [pesa](caratteristica) un [maltese](razza)?
+    - com'è un [akita](razza)?
+    - il [lagotto](razza) [perde pelo](caratteristica)?
+    - il [barboncino](razza) è [intelligente](caratteristica)?
+    - quanto [pesa](caratteristica) un [jack russell](razza)?
+    - what is a [dalmatian](razza) like?
+    - how much does a [dalmatian](razza) [weigh](caratteristica)?
+    - is the [australian shepherd](razza) [smart](caratteristica)?
+    - describe the [australian cattle dog](razza)
+    - how long does a [shiba inu](razza) [live](caratteristica)?
+    - describe the [poodle](razza)
+    - is the [labrador retriever](razza) good with [kids](caratteristica)?
+    - is the [maltese](razza) a [noisy](caratteristica) dog?
+    - what do you know about the [persian](razza) cat?
+    - what can you tell me about the [border collie](razza)?
+    - what do you know about [maine coons](razza)?
+    - do you know anything about the [shih tzu](razza)?
+    - cosa mi sai dire del [bulldog francese](razza)?
+    - cosa sai sui [labrador](razza)?
+    - il [cavalier king](razza) è [affettuoso](caratteristica)?
+    - quanto [vive](caratteristica) il [gatto delle foreste norvegesi](razza)?
+    - info sul [cavalier](razza)
+    - is the [norwegian forest](razza) cat [playful](caratteristica)?
+    - is the [belgian malinois](razza) [protective](caratteristica)?
+    - i [pastori tedeschi](razza) sono facili da [addestrare](caratteristica)?
+    - quanto [pesa](caratteristica) uno [spinone](razza)?
+    - il [terranova](razza) fa molta [bava](caratteristica)?
+    - l'[abissino](razza) è [affettuoso](caratteristica)?
+    - how [energetic](caratteristica) is the [german shorthaired pointer](razza)?
+
+# ---------------------------------------------------------------------------
+# Cura di una razza
+# ---------------------------------------------------------------------------
+- intent: cura_razza
+  examples: |
+    - come si cura un [husky](razza)?
+    - di cosa ha bisogno un [persiano](razza)?
+    - come prendersi cura di un [beagle](razza)
+    - come devo accudire un [maine coon](razza)?
+    - cosa serve per tenere un [border collie](razza)?
+    - consigli per curare un [carlino](razza)
+    - quanto impegno richiede un [labrador](razza)?
+    - quanto [movimento](caratteristica) serve a un [husky](razza)?
+    - ogni quanto va [spazzolato](caratteristica) un [persiano](razza)?
+    - un [siamese](razza) richiede molte cure?
+    - è impegnativo avere un [pastore tedesco](razza)?
+    - come gestire un [jack russell](razza) in casa
+    - cure necessarie per un [ragdoll](razza)
+    - requisiti di cura del [bulldog francese](razza)
+    - come mantenere in salute un [gatto](animale) [sphynx](razza)
+    - quanta [toelettatura](caratteristica) serve a un [barboncino](razza)?
+    - il [cane](animale) [chow chow](razza) è impegnativo da accudire?
+    - cosa devo sapere prima di prendere un [bengala](razza)?
+    - how do i take care of a [beagle](razza)?
+    - what does a [persian](razza) need?
+    - how to care for a [husky](razza)
+    - care tips for a [maine coon](razza)
+    - what does it take to own a [border collie](razza)?
+    - how much work is a [labrador](razza)?
+    - how much [exercise](caratteristica) does a [husky](razza) need?
+    - how often should i [brush](caratteristica) a [persian](razza)?
+    - is a [siamese](razza) high maintenance?
+    - is owning a [german shepherd](razza) demanding?
+    - care needs of a [ragdoll](razza)
+    - how to look after a [french bulldog](razza)
+    - how do i keep a [cat](animale) [sphynx](razza) healthy
+    - how much [grooming](caratteristica) does a [poodle](razza) need?
+    - what should i know before getting a [bengal](razza)?
+    - caring for a [dog](animale) [shiba inu](razza)
+    - di cosa ha bisogno un [dalmata](razza)?
+    - quanto [movimento](caratteristica) serve a un [pastore australiano](razza)?
+    - consigli per accudire un [maltese](razza)
+    - come gestire un [chihuahua](razza) in casa
+    - cosa serve per tenere un [lagotto](razza)?
+    - è impegnativo un [akita](razza)?
+    - quanta cura richiede un [abissino](razza)?
+    - what does a [dalmatian](razza) need?
+    - care tips for an [akita](razza)
+    - how to look after an [abyssinian](razza)
+    - how much [exercise](caratteristica) does an [australian shepherd](razza) need?
+    - is a [chihuahua](razza) hard to look after?
+    - how do i look after a [labrador retriever](razza)?
+    - what care does a [lagotto romagnolo](razza) need?
+    - di quali cure ha bisogno un [german shorthaired pointer](razza)?
+    - quanto impegno richiede un [belgian malinois](razza)?
+    - come accudire un [terranova](razza)?
+
+# ---------------------------------------------------------------------------
+# Confronto tra due razze (avvia form_confronto)
+# ---------------------------------------------------------------------------
+- intent: confronta_razze
+  examples: |
+    - confronta [husky](razza) e [labrador](razza)
+    - meglio un [beagle](razza) o un [bassotto](razza)?
+    - [persiano](razza) o [siamese](razza)?
+    - differenze tra [golden retriever](razza) e [labrador](razza)
+    - paragona il [maine coon](razza) con il [ragdoll](razza)
+    - confronto tra [carlino](razza) e [bulldog francese](razza)
+    - cosa cambia tra un [chihuahua](razza) e un [maltese](razza)?
+    - [border collie](razza) contro [pastore australiano](razza)
+    - mettimi a confronto [beagle](razza) e [siamese](razza)
+    - è meglio un [husky](razza) o un [maine coon](razza)?
+    - confronta il [beagle](razza)
+    - voglio confrontare il [rottweiler](razza)
+    - vorrei confrontare due razze
+    - confronta due razze
+    - fammi un confronto
+    - paragona il [persiano](razza) con un'altra razza
+    - quale è più [giocherellone](caratteristica) tra [boxer](razza) e [dalmata](razza)?
+    - confronta il [cane](animale) [lagotto](razza) con il [gatto](animale) [certosino](razza)
+    - compare [husky](razza) and [labrador](razza)
+    - [beagle](razza) or [dachshund](razza)?
+    - [persian](razza) vs [siamese](razza)
+    - differences between [golden retriever](razza) and [labrador retriever](razza)
+    - compare the [maine coon](razza) with the [ragdoll](razza)
+    - [pug](razza) versus [french bulldog](razza)
+    - which is better, a [beagle](razza) or a [siamese](razza)?
+    - compare [siamese](razza) and [beagle](razza)
+    - compare the [beagle](razza)
+    - i want to compare the [rottweiler](razza)
+    - i'd like to compare two breeds
+    - compare two breeds
+    - make a comparison
+    - compare the [persian](razza) with another breed
+    - which is more [playful](caratteristica), [boxer](razza) or [dalmatian](razza)?
+    - compare the [dog](animale) [akita](razza) and the [cat](animale) [bengal](razza)
+    - [barboncino](razza) o [maltese](razza)?
+    - confronta [chow chow](razza) e [akita](razza)
+    - [jack russell](razza) contro [bassotto](razza)
+    - meglio un [alano](razza) o un [cane corso](razza)?
+    - differenze tra [san bernardo](razza) e [terranova](razza)
+    - confronta il [sacro di birmania](razza) e il [persiano](razza)
+    - compare [poodle](razza) and [shiba inu](razza)
+    - [great dane](razza) vs [saint bernard](razza)
+    - [abyssinian](razza) or [russian blue](razza)?
+    - differences between [siberian husky](razza) and [dobermann](razza)
+    - meglio un [pastore tedesco](razza) o un [rottweiler](razza)?
+    - differenze tra [pastori tedeschi](razza) e [labrador](razza)
+    - [german shepherd](razza) or [belgian malinois](razza)?
+    - paragona il [lagotto romagnolo](razza) con lo [spinone](razza)
+
+# ---------------------------------------------------------------------------
+# Ricerca per caratteristiche
+# ---------------------------------------------------------------------------
+- intent: cerca_razze
+  examples: |
+    - [cani](animale) che [abbaiano](caratteristica) [poco](livello)
+    - [gatti](animale) adatti ai [bambini](caratteristica)
+    - quali [cani](animale) [perdono](caratteristica) [poco](livello) pelo?
+    - cerco un [cane](animale) [facile](livello) da [addestrare](caratteristica)
+    - [gatti](animale) molto [giocherelloni](caratteristica)
+    - [cani](animale) [piccoli](caratteristica)
+    - [gatti](animale) [grandi](caratteristica)
+    - [cani](animale) [molto](livello) [energici](caratteristica)
+    - [cani](animale) con [poca](livello) [energia](caratteristica)
+    - razze di [gatti](animale) che [perdono pelo](caratteristica) [poco](livello)
+    - [gatti](animale) che vanno d'accordo con [altri animali](caratteristica)
+    - [gatti](animale) [affettuosi](caratteristica)
+    - [cani](animale) da [guardia](caratteristica)
+    - [cani](animale) che [vivono](caratteristica) [molto](livello)
+    - [gatti](animale) che richiedono [poca](livello) [toelettatura](caratteristica)
+    - [cani](animale) [piccoli](caratteristica) che [abbaiano](caratteristica) [poco](livello)
+    - [gatti](animale) che [miagolano](caratteristica) [poco](livello)
+    - quali [cani](animale) sono [difficili](livello) da [addestrare](caratteristica)?
+    - mi consigli dei [gatti](animale) [tranquilli](livello) nel [gioco](caratteristica)?
+    - elenco di [cani](animale) [grandi](caratteristica)
+    - [cani](animale) con [perdita di pelo](caratteristica) [media](livello)
+    - [dogs](animale) that [bark](caratteristica) [little](livello)
+    - [cats](animale) good with [kids](caratteristica)
+    - which [dogs](animale) [shed](caratteristica) [little](livello)?
+    - i'm looking for a [dog](animale) that is [easy](livello) to [train](caratteristica)
+    - [very](livello) [playful](caratteristica) [cats](animale)
+    - [small](caratteristica) [dogs](animale)
+    - [big](caratteristica) [cats](animale)
+    - [highly](livello) [energetic](caratteristica) [dogs](animale)
+    - [dogs](animale) with [low](livello) [energy](caratteristica)
+    - [cat](animale) breeds that don't [shed](caratteristica) [much](livello)
+    - [cats](animale) that get along with [other pets](caratteristica)
+    - [affectionate](caratteristica) [cats](animale)
+    - [guard](caratteristica) [dogs](animale)
+    - [dogs](animale) that [live](caratteristica) [long](livello)
+    - [cats](animale) that need [low](livello) [grooming](caratteristica)
+    - [small](caratteristica) [dogs](animale) that [bark](caratteristica) [little](livello)
+    - [cats](animale) that [meow](caratteristica) [little](livello)
+    - which [dogs](animale) are [hard](livello) to [train](caratteristica)?
+    - list of [large](caratteristica) [dogs](animale)
+    - [dogs](animale) with [medium](livello) [shedding](caratteristica)
+
+# ---------------------------------------------------------------------------
+# Scelta dopo una lista di razze
+# ---------------------------------------------------------------------------
+- intent: scegli_opzione
+  examples: |
+    - il primo
+    - il secondo
+    - la terza
+    - il quarto
+    - il quinto
+    - l'ultimo
+    - il numero 2
+    - numero 3
+    - scelgo il primo
+    - voglio il secondo
+    - quello in cima alla lista
+    - l'ultima della lista
+    - il sesto
+    - opzione 4
+    - the first
+    - the second one
+    - the third
+    - the fourth one
+    - the last one
+    - number 2
+    - option 3
+    - i choose the first
+    - i want the second one
+    - the fifth
+    - the sixth one
+    - number 1 please
+
+# ---------------------------------------------------------------------------
+# Risposte brevi dentro il form (razza o specie)
+# ---------------------------------------------------------------------------
+- intent: informa
+  examples: |
+    - [beagle](razza)
+    - [labrador](razza)
+    - il [persiano](razza)
+    - con il [siamese](razza)
+    - con un [husky](razza)
+    - [golden retriever](razza)
+    - il [maine coon](razza)
+    - [bassotto](razza)
+    - [pastore tedesco](razza)
+    - un [ragdoll](razza)
+    - è un [cane](animale)
+    - è un [gatto](animale)
+    - [cane](animale)
+    - [gatto](animale)
+    - è un [gatto](animale) ovviamente
+    - si tratta di un [cane](animale)
+    - [beagle](razza) e [persiano](razza)
+    - [husky](razza) e [labrador](razza)
+    - the [beagle](razza)
+    - with a [husky](razza)
+    - [persian](razza)
+    - [maine coon](razza)
+    - the [german shepherd](razza)
+    - [dachshund](razza)
+    - it's a [dog](animale)
+    - it's a [cat](animale)
+    - [dog](animale)
+    - [cat](animale)
+    - a [dog](animale)
+    - a [cat](animale) of course
+    - [beagle](razza) and [persian](razza)
+
+# ---------------------------------------------------------------------------
+# Sinonimi
+# ---------------------------------------------------------------------------
+- synonym: cane
+  examples: |
+    - cani
+    - cagnolino
+    - cagnolini
+    - cucciolo
+    - dog
+    - dogs
+    - puppy
+    - puppies
+- synonym: gatto
+  examples: |
+    - gatti
+    - micio
+    - mici
+    - gattino
+    - gattini
+    - cat
+    - cats
+    - kitten
+    - kittens
+- synonym: vocalita
+  examples: |
+    - abbaia
+    - abbaiano
+    - abbaiare
+    - abbaio
+    - miagola
+    - miagolano
+    - miagolare
+    - miagolio
+    - bark
+    - barks
+    - barking
+    - meow
+    - meows
+    - meowing
+    - talkative
+    - vocale
+    - rumoroso
+    - noisy
+- synonym: shedding
+  examples: |
+    - perde pelo
+    - perdono pelo
+    - perdono
+    - perde
+    - perdita di pelo
+    - muta
+    - shed
+    - sheds
+- synonym: energy
+  examples: |
+    - energia
+    - energico
+    - energici
+    - attivo
+    - attivi
+    - movimento
+    - esercizio
+    - energetic
+    - active
+    - exercise
+- synonym: trainability
+  examples: |
+    - addestrare
+    - addestrabile
+    - addestrabili
+    - addestramento
+    - educare
+    - train
+    - trainable
+    - training
+- synonym: playfulness
+  examples: |
+    - giocherellone
+    - giocherelloni
+    - giocoso
+    - giocosi
+    - gioco
+    - giocare
+    - playful
+    - play
+- synonym: children
+  examples: |
+    - bambini
+    - bimbi
+    - figli
+    - kids
+    - child
+- synonym: other_pets
+  examples: |
+    - altri animali
+    - altri cani
+    - altri gatti
+    - other pets
+    - other dogs
+    - other animals
+- synonym: protectiveness
+  examples: |
+    - protettivo
+    - protettivi
+    - guardia
+    - protective
+    - guard
+- synonym: grooming
+  examples: |
+    - toelettatura
+    - spazzolare
+    - spazzolato
+    - spazzolatura
+    - brush
+    - brushing
+- synonym: drooling
+  examples: |
+    - bava
+    - sbava
+    - sbavano
+    - drool
+    - slobber
+- synonym: life
+  examples: |
+    - vive
+    - vivono
+    - vivere
+    - vita
+    - longevità
+    - live
+    - lives
+    - lifespan
+    - life expectancy
+- synonym: weight
+  examples: |
+    - pesa
+    - pesano
+    - peso
+    - weigh
+    - weighs
+- synonym: height
+  examples: |
+    - alto
+    - altezza
+    - tall
+- synonym: size_small
+  examples: |
+    - piccoli
+    - piccolo
+    - piccola
+    - small
+    - tiny
+- synonym: size_large
+  examples: |
+    - grandi
+    - grande
+    - big
+    - large
+- synonym: intelligence
+  examples: |
+    - intelligente
+    - intelligenti
+    - smart
+    - intelligent
+- synonym: family
+  examples: |
+    - affettuoso
+    - affettuosi
+    - affectionate
+    - cuddly
+- synonym: origin
+  examples: |
+    - viene
+    - origine
+    - from
+- synonym: basso
+  examples: |
+    - poco
+    - poca
+    - pochi
+    - poche
+    - little
+    - low
+    - difficili
+    - difficile
+    - hard
+    - tranquilli
+    - much
+- synonym: medio
+  examples: |
+    - media
+    - medium
+    - moderato
+- synonym: alto
+  examples: |
+    - molto
+    - tanto
+    - facile
+    - facili
+    - easy
+    - very
+    - highly
+    - long

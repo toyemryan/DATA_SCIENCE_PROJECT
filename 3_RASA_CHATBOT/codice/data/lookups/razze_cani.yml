@@ -1,0 +1,284 @@
+# Elenco scritto a mano (conoscenza generale, NON scaricato dalle API).
+# Serve a: (1) feature per l'estrazione dell'entità `razza`; (2) capire la specie
+# senza chiamare l'API; (3) normalizzare i nomi italiani verso quelli inglesi.
+version: "3.1"
+nlu:
+- lookup: razza_cane
+  examples: |
+    - Affenpinscher
+    - Afghan Hound
+    - Airedale Terrier
+    - Akita
+    - Alaskan Malamute
+    - American Bulldog
+    - American Pit Bull Terrier
+    - American Staffordshire Terrier
+    - Australian Cattle Dog
+    - Australian Shepherd
+    - Basenji
+    - Basset Hound
+    - Beagle
+    - Bearded Collie
+    - Belgian Malinois
+    - Bernese Mountain Dog
+    - Bichon Frise
+    - Bloodhound
+    - Bolognese
+    - Border Collie
+    - Border Terrier
+    - Boston Terrier
+    - Boxer
+    - Bracco Italiano
+    - Brittany
+    - Bull Terrier
+    - Bulldog
+    - Bullmastiff
+    - Cairn Terrier
+    - Cane Corso
+    - Cavalier King Charles Spaniel
+    - Chihuahua
+    - Chinese Crested
+    - Chow Chow
+    - Cirneco dell'Etna
+    - Cocker Spaniel
+    - Collie
+    - Dachshund
+    - Dalmatian
+    - Doberman
+    - Dogue de Bordeaux
+    - English Setter
+    - English Springer Spaniel
+    - French Bulldog
+    - German Shepherd
+    - German Shorthaired Pointer
+    - Giant Schnauzer
+    - Golden Retriever
+    - Great Dane
+    - Great Pyrenees
+    - Greyhound
+    - Havanese
+    - Irish Setter
+    - Irish Wolfhound
+    - Italian Greyhound
+    - Jack Russell Terrier
+    - Japanese Chin
+    - Keeshond
+    - Labrador Retriever
+    - Lagotto Romagnolo
+    - Leonberger
+    - Lhasa Apso
+    - Maltese
+    - Mastiff
+    - Miniature Pinscher
+    - Miniature Schnauzer
+    - Neapolitan Mastiff
+    - Newfoundland
+    - Norwegian Elkhound
+    - Old English Sheepdog
+    - Papillon
+    - Pekingese
+    - Pembroke Welsh Corgi
+    - Pointer
+    - Pomeranian
+    - Poodle
+    - Portuguese Water Dog
+    - Pug
+    - Rhodesian Ridgeback
+    - Rottweiler
+    - Saint Bernard
+    - Saluki
+    - Samoyed
+    - Schipperke
+    - Scottish Terrier
+    - Shar-Pei
+    - Shetland Sheepdog
+    - Shiba Inu
+    - Shih Tzu
+    - Siberian Husky
+    - Spinone Italiano
+    - Staffordshire Bull Terrier
+    - Standard Schnauzer
+    - Tibetan Mastiff
+    - Vizsla
+    - Weimaraner
+    - West Highland White Terrier
+    - Whippet
+    - Yorkshire Terrier
+
+- synonym: Siberian Husky
+  examples: |
+    - husky
+    - huskies
+    - husky siberiano
+- synonym: Labrador Retriever
+  examples: |
+    - labrador
+    - labradors
+    - lab
+- synonym: Golden Retriever
+  examples: |
+    - golden
+- synonym: German Shepherd
+  examples: |
+    - pastore tedesco
+    - pastori tedeschi
+    - german shepherds
+- synonym: Poodle
+  examples: |
+    - barboncino
+    - barboncini
+    - barbone
+    - poodles
+- synonym: Dachshund
+  examples: |
+    - bassotto
+    - bassotti
+- synonym: Pug
+  examples: |
+    - carlino
+    - carlini
+    - pugs
+- synonym: French Bulldog
+  examples: |
+    - bulldog francese
+    - bouledogue francese
+    - frenchie
+- synonym: Bulldog
+  examples: |
+    - bulldog inglese
+    - english bulldog
+- synonym: Saint Bernard
+  examples: |
+    - san bernardo
+    - st bernard
+- synonym: Great Dane
+  examples: |
+    - alano
+    - alano tedesco
+- synonym: Greyhound
+  examples: |
+    - levriero
+    - levriero inglese
+- synonym: Italian Greyhound
+  examples: |
+    - piccolo levriero italiano
+    - levriero italiano
+- synonym: Afghan Hound
+  examples: |
+    - levriero afgano
+- synonym: Dalmatian
+  examples: |
+    - dalmata
+    - dalmati
+- synonym: Pomeranian
+  examples: |
+    - volpino di pomerania
+    - pomerania
+- synonym: Australian Shepherd
+  examples: |
+    - pastore australiano
+    - aussie
+- synonym: Bernese Mountain Dog
+  examples: |
+    - bovaro del bernese
+    - bovaro bernese
+- synonym: Newfoundland
+  examples: |
+    - terranova
+- synonym: Cocker Spaniel
+  examples: |
+    - cocker
+- synonym: Irish Setter
+  examples: |
+    - setter irlandese
+- synonym: English Setter
+  examples: |
+    - setter inglese
+- synonym: Belgian Malinois
+  examples: |
+    - malinois
+    - pastore belga malinois
+- synonym: Neapolitan Mastiff
+  examples: |
+    - mastino napoletano
+- synonym: Tibetan Mastiff
+  examples: |
+    - mastino tibetano
+- synonym: Lagotto Romagnolo
+  examples: |
+    - lagotto
+- synonym: Spinone Italiano
+  examples: |
+    - spinone
+- synonym: Miniature Schnauzer
+  examples: |
+    - schnauzer nano
+- synonym: Giant Schnauzer
+  examples: |
+    - schnauzer gigante
+- synonym: Miniature Pinscher
+  examples: |
+    - pinscher nano
+    - zwergpinscher
+- synonym: Yorkshire Terrier
+  examples: |
+    - yorkshire
+    - yorkie
+- synonym: West Highland White Terrier
+  examples: |
+    - westie
+    - west highland
+- synonym: Jack Russell Terrier
+  examples: |
+    - jack russell
+- synonym: Pembroke Welsh Corgi
+  examples: |
+    - corgi
+- synonym: Shiba Inu
+  examples: |
+    - shiba
+- synonym: Akita
+  examples: |
+    - akita inu
+- synonym: Alaskan Malamute
+  examples: |
+    - malamute
+- synonym: Doberman
+  examples: |
+    - dobermann
+    - doberman pinscher
+- synonym: Collie
+  examples: |
+    - pastore scozzese
+- synonym: Shetland Sheepdog
+  examples: |
+    - pastore delle shetland
+    - sheltie
+- synonym: Old English Sheepdog
+  examples: |
+    - bobtail
+- synonym: American Staffordshire Terrier
+  examples: |
+    - amstaff
+- synonym: American Pit Bull Terrier
+  examples: |
+    - pitbull
+    - pit bull
+- synonym: Cavalier King Charles Spaniel
+  examples: |
+    - cavalier king
+    - cavalier
+- synonym: Bichon Frise
+  examples: |
+    - bichon
+    - bichon frisé
+- synonym: Rhodesian Ridgeback
+  examples: |
+    - ridgeback
+- synonym: Shar-Pei
+  examples: |
+    - shar pei
+    - sharpei
+- synonym: Samoyed
+  examples: |
+    - samoiedo

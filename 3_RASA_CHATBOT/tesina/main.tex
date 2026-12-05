@@ -1,0 +1,1228 @@
+\documentclass[11pt]{report}
+
+% ==================== Lingua e caratteri ====================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[italian]{babel}
+\DeclareUnicodeCharacter{2013}{--}   % trattino medio
+\DeclareUnicodeCharacter{2192}{$\rightarrow$}
+
+% ==================== Titoli dei capitoli ====================
+\usepackage{titlesec}
+\titleformat{\chapter}
+  {\normalfont\LARGE\bfseries}{\thechapter}{1em}{}
+\titlespacing*{\chapter}{0pt}{3.5ex plus 1ex minus .2ex}{2.3ex plus .2ex}
+
+% ==================== Impaginazione e pacchetti ====================
+\usepackage{tabularx}
+\usepackage[margin=1.2in]{geometry}
+\usepackage[toc,page]{appendix}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, calc}
+\usepackage{verbatim}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{xcolor}
+\usepackage{booktabs}     % \toprule, \midrule, \bottomrule
+\usepackage{siunitx}      % \SI, \num, unità di misura
+\sisetup{output-decimal-marker={,}, group-separator={.}, group-minimum-digits=4, per-mode=symbol}
+\usepackage{url}
+\setlength{\emergencystretch}{3em}   % evita righe che sbordano con nomi lunghi in \texttt
+
+% ==================== Cartelle delle immagini ====================
+\graphicspath{{images/}}
+
+% ============================================================
+%  Comandi locali
+% ============================================================
+% Stili TikZ per gli schemi concettuali
+\tikzset{
+  blocco/.style={rectangle, rounded corners, draw=blue!60!black, fill=blue!10, thick,
+                 minimum height=9mm, minimum width=26mm, align=center, font=\small},
+  esterno/.style={blocco, draw=orange!70!black, fill=orange!20},
+  dato/.style={blocco, draw=black!50, fill=black!5, font=\footnotesize},
+  scelta/.style={diamond, aspect=2.2, draw=red!60!black, fill=red!8, thick, align=center,
+                 font=\footnotesize, inner sep=1pt},
+  freccia/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70},
+  etichetta/.style={font=\footnotesize, text=black!70},
+}
+% Battute di una conversazione di esempio
+\newcommand{\utente}[1]{\par\noindent\textbf{Utente:} \emph{#1}\par\smallskip}
+\newcommand{\risposta}[1]{\par\noindent\textbf{Bot:} #1\par\medskip}
+
+% ==================== Stili per il codice ====================
+\lstset{
+    basicstyle=\ttfamily\normalsize,
+    breaklines=true,
+    moredelim=[is][\color{red}\itshape]{|R|}{|R|}
+}
+\definecolor{custom_green}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+\definecolor{custom_blue}{rgb}{0.05, 0.05, 0.97}
+\definecolor{custom_brown}{rgb}{0.69, 0.38, 0.10}
+\definecolor{custom_purple}{rgb}{0.58, 0.00, 0.82}
+\definecolor{custom_orange}{rgb}{0.94, 0.59, 0.09}
+
+\lstdefinelanguage{Python}{
+    keywords={from, import, def, return, as, in, len, if, elif, else, for, while, class, raise, self, not, and, or, None},
+    breakatwhitespace=false,
+    breaklines=true,
+    morecomment=[l]{\#},
+    morestring=[b]",
+    commentstyle=\color{red},
+    keywordstyle=\color{custom_purple},
+    stringstyle=\color{custom_green},
+    basicstyle=\ttfamily\footnotesize,
+    captionpos=b,
+    showstringspaces=false,
+    showtabs=false,
+    numbers=left,
+    numbersep=5pt,
+    numberstyle=\tiny\color{black},
+    rulecolor=\color{black},
+    tabsize=4,
+    title=\lstname,
+}
+\lstdefinelanguage{yaml}{
+    morecomment=[l]{\#},
+    morestring=[b]",
+    commentstyle=\color{codegray},
+    stringstyle=\color{custom_green},
+    basicstyle=\ttfamily\footnotesize,
+    captionpos=b,
+    showstringspaces=false,
+    numbers=left,
+    numbersep=5pt,
+    numberstyle=\tiny\color{black},
+}
+
+% ============================================================
+\begin{document}
+\captionsetup[figure]{margin=1.5cm,font=small,labelfont={bf},name={Figura},labelsep=colon,textfont={it}}
+\captionsetup[table]{margin=1.5cm,font=small,labelfont={bf},name={Tabella},labelsep=colon,textfont={it}}
+\renewcommand{\lstlistingname}{Codice}
+
+% -------------------- Frontespizio --------------------
+\begin{titlepage}
+  \begin{center}
+    \LARGE {\scshape{Università Politecnica delle Marche}}\\[0.5cm]
+    \LARGE {\scshape{Ingegneria Informatica e dell'Automazione}}\\[0.7cm]
+    \linespread{1}
+    \huge {\bfseries Un chatbot bilingue su razze di cani e gatti con Rasa Open Source}\\[1cm]
+    \linespread{1}
+    \includegraphics[width=5cm]{images/logoUnivpm.jpg}\\[0.5cm]
+    \linespread{1.2}
+    \Large Corso di\\
+    \Large {\scshape{DATA SCIENCE}} \\[0.3cm]
+    \Large {Anno accademico 2026-2027 \\[0.8cm]}
+    {\Large Studenti:}
+    \hfill {\Large Professore:}\\
+    {\Large TOYEM TEZEM RYAN PARFAIT}
+    \hfill
+    {\Large DOMENICO URSINO}\\
+    \raggedright{\Large SIMONE MURAZZO}\\
+    {\Large ANDREA SCALZI}
+    \hfill {\Large Dottorando:}\\
+    \raggedright{{\Large MAICOL LANNI}}
+    \hfill {\Large BURATTI CHRISTOPHER}\\
+
+    \paragraph{}
+    \centering{
+      \includegraphics[width=2cm]{images/dii_new.png}\\[0.3cm]
+      \large Dipartimento di Ingegneria dell'Informazione\\[0.3cm]
+    }
+  \end{center}
+\end{titlepage}
+
+\pagenumbering{arabic}
+\tableofcontents
+\newpage
+\pagestyle{plain}
+
+% ============================================================
+%  CAPITOLO 1 - INTRODUZIONE
+% ============================================================
+\chapter{Introduzione}
+\label{cap:introduzione}
+
+\section{Contesto e obiettivi}
+\label{sec:contesto}
+Chi sta pensando di adottare un cane o un gatto si pone di solito domande molto concrete: quanto vive
+una certa razza, quanto pesa, se va d'accordo con i bambini, quanto movimento richiede, se perde molto
+pelo. Le risposte esistono, ma sono sparse tra siti diversi e spesso espresse in forma discorsiva. Un
+\emph{chatbot}, cioè un programma che dialoga con l'utente in linguaggio naturale, permette di porre
+queste domande direttamente e di ottenere risposte brevi e confrontabili.
+
+L'obiettivo di questo progetto è realizzare un chatbot \textbf{basato su intent} che dialoghi su razze
+di cani e gatti, usando \textbf{Rasa Open Source}~\cite{bocklisch2017rasa} come framework e due servizi
+web pubblici, le API \emph{Dogs} e \emph{Cats} di API Ninjas~\cite{apininjasdogs, apininjascats}, come
+fonte dei dati. Il chatbot deve:
+\begin{itemize}
+  \item fornire le \textbf{informazioni su una razza}, sia complete sia su una singola caratteristica
+        (es.\ ``quanto vive un persiano?'');
+  \item \textbf{confrontare due razze}, anche di specie diverse (un cane e un gatto);
+  \item \textbf{cercare razze per caratteristiche} (es.\ ``cani che abbaiano poco'');
+  \item suggerire i \textbf{requisiti di cura} di una razza, ricavandoli dai punteggi forniti dalle API;
+  \item dialogare indifferentemente in \textbf{italiano e in inglese}, con un unico modello.
+\end{itemize}
+
+Il progetto ha anche un vincolo esterno importante: il piano gratuito delle API concede
+\textbf{100 richieste all'ora e \num{3000} al mese}, condivise tra le due API perché usano la stessa
+chiave, e \textbf{non consente di memorizzare} (\emph{cache}) i dati restituiti. Abbiamo quindi
+fissato come requisito di progetto un massimo di \textbf{2 chiamate API per domanda}, e buona parte
+delle scelte descritte nei capitoli seguenti nasce da questo vincolo.
+
+\section{I chatbot basati su intent}
+\label{sec:intent}
+Un chatbot basato su intent non genera le risposte liberamente, ma riconduce ogni messaggio
+dell'utente a uno di un insieme finito di \emph{scopi} previsti dal progettista. Le nozioni principali,
+che useremo nel resto del documento, sono le seguenti.
+\begin{itemize}
+  \item Un \textbf{intent} è lo scopo del messaggio: ``parlami del beagle'' e ``tell me about the
+        beagle'' hanno lo stesso intent, \texttt{info\_razza}.
+  \item Un'\textbf{entità} è un'informazione da estrarre dal messaggio: in ``quanto vive un persiano?''
+        le entità sono la razza (\emph{persiano}) e la caratteristica (\emph{vive}).
+  \item Uno \textbf{slot} è una variabile della conversazione, che il bot ricorda tra un turno e l'altro
+        (ad esempio la lingua dell'utente o le razze già indicate per un confronto).
+  \item Un'\textbf{azione} è ciò che il bot fa dopo un messaggio: una risposta fissa (\emph{utter}) oppure
+        una \emph{custom action}, cioè codice Python che può, ad esempio, interrogare un servizio esterno.
+  \item La \textbf{policy di dialogo} decide quale azione eseguire, in base al messaggio corrente e alla
+        storia della conversazione.
+\end{itemize}
+
+Rasa Open Source separa questi compiti in due parti (Figura~\ref{fig:architettura}). La componente di
+\textbf{NLU} (\emph{Natural Language Understanding}) classifica l'intent ed estrae le entità; la
+componente di \textbf{gestione del dialogo} sceglie l'azione successiva. Le custom action girano in un
+processo separato, l'\textbf{action server}, che nel nostro caso è l'unico punto di contatto con le API.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm and 13mm]
+  \node[blocco] (utente) {Utente};
+  \node[blocco, right=of utente] (nlu) {NLU\\\footnotesize intent ed entità};
+  \node[blocco, right=of nlu] (dialogo) {Gestione\\del dialogo\\\footnotesize rules, stories, form};
+  \node[blocco, below=14mm of dialogo] (action) {Action server\\\footnotesize custom action};
+  \node[esterno, right=of action] (api) {API Ninjas\\\footnotesize \texttt{/v1/dogs}, \texttt{/v1/cats}};
+  \node[dato, below=8mm of action] (usage) {\texttt{api\_usage.json}\\solo orari delle chiamate};
+  \node[draw=black!40, dashed, rounded corners, inner sep=3mm, fit=(nlu)(dialogo),
+        label={[etichetta]above:Rasa server}] {};
+  \draw[freccia] (utente) -- node[etichetta, above] {testo} (nlu);
+  \draw[freccia] (nlu) -- (dialogo);
+  \draw[freccia] (dialogo) -- node[etichetta, right] {azione} (action);
+  \draw[freccia] (action) -- node[etichetta, above] {max 2} (api);
+  \draw[freccia, <->] (action) -- (usage);
+  \draw[freccia] (action.west) -| node[etichetta, near start, below] {risposta} (utente.south);
+\end{tikzpicture}
+\caption{Architettura del chatbot. La NLU interpreta il messaggio, la gestione del dialogo sceglie
+l'azione e l'action server esegue le custom action, le uniche che interrogano le API}
+\label{fig:architettura}
+\end{figure}
+
+\section{Strumenti utilizzati}
+\label{sec:strumenti}
+Il chatbot è scritto in Python. Le librerie principali sono:
+\begin{itemize}
+  \item \textbf{Rasa Open Source 3.6.21}~\cite{rasadocs}, per la NLU e la gestione del dialogo, e
+        \textbf{Rasa SDK 3.6.2}, per l'action server;
+  \item \textbf{requests}, per le chiamate alle API, e \textbf{python-dotenv}, per leggere la chiave API
+        da un file escluso dal repository;
+  \item \textbf{pytest}, per i test automatici della logica delle custom action.
+\end{itemize}
+Rasa 3.6 supporta soltanto le versioni di Python dalla 3.8 alla 3.10, mentre il resto del progetto usa
+Python 3.14. Per questo il chatbot ha un ambiente virtuale separato con Python 3.10, creato con
+\texttt{uv}. Il codice si trova nella cartella \texttt{3\_RASA\_CHATBOT/codice}.
+
+\section{Struttura del documento}
+\label{sec:struttura}
+Il Capitolo~\ref{cap:api} descrive le API usate come fonte dei dati, le verifiche svolte su di esse e
+i vincoli che impongono. Il Capitolo~\ref{cap:nlu} presenta la comprensione del linguaggio: intent,
+entità, pipeline e gestione delle due lingue. Il Capitolo~\ref{cap:dialogo} descrive la gestione del
+dialogo, con particolare attenzione al form per il confronto tra razze. Il Capitolo~\ref{cap:azioni}
+illustra le custom action e il modo in cui rispettano il limite di chiamate. Il
+Capitolo~\ref{cap:valutazione} riporta la valutazione del chatbot e l'ultimo capitolo riassume le
+conclusioni.
+
+% ============================================================
+%  CAPITOLO 2 - LA FONTE DEI DATI
+% ============================================================
+\chapter{La fonte dei dati: le API Ninjas}
+\label{cap:api}
+
+% ------------------------------------------------------------
+\section{Le API Dogs e Cats}
+\label{sec:api_endpoint}
+API Ninjas offre una raccolta di servizi web; ne usiamo due, che descrivono razze di cani e di gatti.
+Entrambi si interrogano con una richiesta HTTP \texttt{GET} e richiedono una chiave personale
+nell'intestazione \texttt{X-Api-Key}. Le caratteristiche comuni sono:
+\begin{itemize}
+  \item ogni richiesta restituisce \textbf{al massimo 20 razze}, in formato JSON; per ottenerne altre si
+        usa il parametro \texttt{offset};
+  \item è obbligatorio almeno un filtro oltre a \texttt{offset}: non esiste una richiesta ``senza
+        condizioni'';
+  \item gli elenchi completi delle razze (\texttt{/v1/alldogs} e \texttt{/v1/allcats}) sono riservati ai
+        piani a pagamento e quindi non sono stati usati.
+\end{itemize}
+
+Le Tabelle~\ref{tab:api_parametri} e~\ref{tab:api_campi} riassumono i filtri disponibili e i campi
+restituiti. I punteggi sono interi da 1 a 5; pesi e altezze sono espressi in libbre e pollici.
+
+\begin{table}[H]
+\centering
+\caption{Parametri di ricerca delle due API}
+\label{tab:api_parametri}
+\small
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+Tipo & \texttt{/v1/dogs} & \texttt{/v1/cats} \\
+\midrule
+Nome            & \texttt{name} & \texttt{name} \\
+Intervalli      & \texttt{min/max\_height}, \texttt{min/max\_weight}, \texttt{min/max\_life\_expectancy}
+                & \texttt{min/max\_weight}, \texttt{min/max\_life\_expectancy} \\
+Punteggi 1--5   & \texttt{shedding}, \texttt{barking}, \texttt{energy}, \texttt{protectiveness}, \texttt{trainability}
+                & \texttt{shedding}, \texttt{family\_friendly}, \texttt{playfulness}, \texttt{grooming},
+                  \texttt{other\_pets\_friendly}, \texttt{children\_friendly} \\
+Paginazione     & \texttt{offset} & \texttt{offset} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Campi restituiti per ogni razza}
+\label{tab:api_campi}
+\small
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+Tipo & Cani & Gatti \\
+\midrule
+Descrittivi     & \texttt{name}, \texttt{image\_link}
+                & \texttt{name}, \texttt{image\_link}, \texttt{origin}, \texttt{length} \\
+Numerici        & altezza e peso minimi e massimi, separati per maschi e femmine; durata della vita minima e massima
+                & peso minimo e massimo; durata della vita minima e massima \\
+Punteggi 1--5   & \texttt{good\_with\_children}, \texttt{good\_with\_other\_dogs}, \texttt{good\_with\_strangers},
+                  \texttt{shedding}, \texttt{grooming}, \texttt{drooling}, \texttt{coat\_length},
+                  \texttt{playfulness}, \texttt{protectiveness}, \texttt{trainability}, \texttt{energy}, \texttt{barking}
+                & \texttt{family\_friendly}, \texttt{children\_friendly}, \texttt{other\_pets\_friendly},
+                  \texttt{shedding}, \texttt{grooming}, \texttt{general\_health}, \texttt{playfulness},
+                  \texttt{intelligence}, \texttt{meowing} (non documentato) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------
+\section{Verifiche sperimentali}
+\label{sec:api_verifiche}
+La documentazione non chiarisce alcuni dettagli che incidono direttamente sul progetto. Li abbiamo
+quindi verificati con un numero ridotto di chiamate reali, riportate nella Tabella~\ref{tab:verifiche}.
+
+\begin{table}[H]
+\centering
+\caption{Comportamenti delle API verificati con chiamate reali}
+\label{tab:verifiche}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{4.2cm} X}
+\toprule
+Aspetto & Prova & Risultato \\
+\midrule
+Ricerca per nome & \texttt{dogs?name=retriever} & \textbf{Corrispondenza parziale}: 6 razze (da Chesapeake Bay a Nova Scotia Duck Tolling Retriever) \\
+\addlinespace
+Filtri sui punteggi & \texttt{dogs?barking=1} & \textbf{Valore esatto}: 20 razze, tutte con \texttt{barking} = 1 \\
+\addlinespace
+Campo \texttt{meowing} & \texttt{cats?name=siamese}, \texttt{cats?min\_weight=1} & Presente ma \textbf{non documentato}; Siamese = 5, quindi 5 = molto vocale; assente in 5 razze su 20 \\
+\addlinespace
+\texttt{meowing} come filtro & \texttt{cats?meowing=5} & \textbf{Non ammesso}: HTTP 400 ``Invalid parameters'' \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Queste verifiche hanno conseguenze precise:
+\begin{itemize}
+  \item poiché la ricerca per nome è \textbf{parziale}, una sola chiamata può restituire più razze e il
+        chatbot deve saper chiedere all'utente quale intende (\emph{disambiguazione});
+  \item poiché i filtri sui punteggi sono \textbf{esatti}, una richiesta come ``cani che abbaiano poco''
+        non corrisponde a un solo valore, ma ai valori 1 e 2, e quindi a due chiamate;
+  \item il campo \texttt{meowing} va trattato come \textbf{facoltativo e fragile}: può mancare, non si
+        può usare nelle ricerche e, non essendo documentato, potrebbe cambiare senza preavviso. Alcuni
+        valori, inoltre, contrastano con la descrizione comune delle razze: il Balinese, noto come molto
+        vocale, ha punteggio 1, mentre il British Shorthair, considerato silenzioso, ha 4.
+\end{itemize}
+
+Due ulteriori dettagli emergono dalla documentazione. Il punteggio \texttt{grooming} dei gatti ha
+la \textbf{scala invertita} rispetto a quello dei cani: per i cani 5 indica molta cura del pelo, per i
+gatti 1. Infine, le unità di misura sono imperiali e vanno convertite (\SI{1}{lb} =
+\SI{0.4536}{\kilo\gram}, \SI{1}{in} = \SI{2.54}{\centi\metre}).
+
+% ------------------------------------------------------------
+\section{Vincoli d'uso}
+\label{sec:api_vincoli}
+Il piano gratuito impone tre vincoli, riassunti nella Tabella~\ref{tab:vincoli}.
+
+\begin{table}[H]
+\centering
+\caption{Vincoli del piano gratuito e scelte conseguenti}
+\label{tab:vincoli}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5cm} X}
+\toprule
+Vincolo & Scelta di progetto \\
+\midrule
+100 richieste all'ora, \num{3000} al mese, condivise tra le due API & Un unico contatore persistente per entrambe le API, con soglie di sicurezza a 95 e \num{2950} \\
+\addlinespace
+Nessun caching dei dati & Ogni risposta delle API serve solo per la domanda corrente e poi viene scartata; su disco si salvano solo gli orari delle chiamate \\
+\addlinespace
+Massimo 2 chiamate per domanda (requisito interno) & Un ``budget'' per domanda verificato dal codice: la terza chiamata viene bloccata prima di partire \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Con al massimo 2 chiamate per domanda e una soglia di 95 chiamate all'ora, nel caso peggiore il
+chatbot regge circa \textbf{47 domande all'ora} e circa \num{1475} al mese; nel caso tipico, in cui una
+domanda costa una sola chiamata, circa il doppio. Il divieto di caching esclude anche una soluzione
+che avevamo inizialmente considerato: scaricare una volta l'elenco completo delle razze e usarlo per
+rispondere senza interrogare le API.
+
+% ------------------------------------------------------------
+\section{Normalizzazione dei dati}
+\label{sec:api_normalizzazione}
+Cani e gatti hanno campi diversi e, per \texttt{grooming}, scale opposte. Per confrontarli e per
+applicare le stesse regole a entrambi, ogni risposta viene convertita in un \textbf{profilo comune}
+(modulo \texttt{normalizza.py}):
+\begin{itemize}
+  \item pesi e altezze sono convertiti in chilogrammi e centimetri; per i cani, i valori di maschi e
+        femmine sono riuniti in un unico intervallo (minimo e massimo complessivi);
+  \item il \texttt{grooming} dei gatti viene invertito ($6 - v$), così che 5 indichi sempre molta cura;
+  \item \texttt{barking} (cani) e \texttt{meowing} (gatti) confluiscono in un unico campo,
+        \emph{vocalità}; se \texttt{meowing} manca, il campo vale ``non disponibile'';
+  \item i campi equivalenti con nomi diversi (ad esempio \texttt{good\_with\_\allowbreak children} e
+        \texttt{children\_\allowbreak friendly}) prendono lo stesso nome.
+\end{itemize}
+Nel confronto tra un cane e un gatto si usano solo i campi presenti in entrambi: durata della vita,
+peso, perdita di pelo, giocosità, rapporto con i bambini, cura del pelo e vocalità.
+
+% ------------------------------------------------------------
+\section{Sintesi}
+\label{sec:api_sintesi}
+Le API forniscono dati strutturati e sufficienti per le quattro funzioni previste, ma con alcune
+particolarità: ricerca per nome parziale, filtri esatti, un campo non documentato e una scala invertita.
+Soprattutto, il limite di richieste e il divieto di caching obbligano a pianificare con cura ogni
+chiamata: è il tema del Capitolo~\ref{cap:azioni}.
+
+% ============================================================
+%  CAPITOLO 3 - COMPRENSIONE DEL LINGUAGGIO
+% ============================================================
+\chapter{Comprensione del linguaggio (NLU)}
+\label{cap:nlu}
+
+% ------------------------------------------------------------
+\section{Introduzione}
+\label{sec:nlu_intro}
+La componente di NLU riceve il testo dell'utente e restituisce l'intent, con la sua confidenza, e le
+entità. In questo capitolo descriviamo gli intent e le entità scelti, i dati usati per addestrare il
+modello, la pipeline di elaborazione e il modo in cui un unico modello gestisce due lingue.
+
+\subsection{File utilizzati}
+{\sloppy I dati di addestramento si trovano nella cartella \texttt{codice/data}: gli esempi e i sinonimi
+in \texttt{nlu.yml}, gli elenchi delle razze in \texttt{lookups/razze\_cani.yml} e
+\texttt{lookups/razze\_gatti.yml}. La pipeline è definita in \texttt{config.yml}.\par}
+
+% ------------------------------------------------------------
+\section{Intent}
+\label{sec:nlu_intent}
+Il chatbot riconosce 12 intent addestrati, più l'intent \texttt{nlu\_fallback}, generato
+automaticamente quando il modello non è abbastanza sicuro (Tabella~\ref{tab:intent}). Ogni intent ha
+esempi sia in italiano sia in inglese, per un totale di 435 frasi.
+
+\begin{table}[H]
+\centering
+\caption{Intent del chatbot, con un esempio per lingua e il numero di frasi di addestramento}
+\label{tab:intent}
+\small
+\begin{tabularx}{\textwidth}{l X r}
+\toprule
+Intent & Esempi (IT / EN) & Frasi \\
+\midrule
+\texttt{saluto}           & ``buongiorno'' / ``hello'' & 25 \\
+\texttt{congedo}          & ``ciao, a presto'' / ``see you later'' & 28 \\
+\texttt{ringraziamento}   & ``grazie mille'' / ``thanks a lot'' & 22 \\
+\texttt{aiuto}            & ``cosa sai fare?'' / ``what can you do?'' & 26 \\
+\texttt{annulla}          & ``lascia stare'' / ``never mind'' & 25 \\
+\texttt{fuori\_tema}      & ``che tempo fa oggi?'' / ``tell me a joke'' & 30 \\
+\texttt{info\_razza}      & ``quanto vive un persiano?'' / ``tell me about the beagle'' & 82 \\
+\texttt{cura\_razza}      & ``come si cura un husky?'' / ``what does a persian need?'' & 51 \\
+\texttt{confronta\_razze} & ``meglio un beagle o un bassotto?'' / ``compare husky and labrador'' & 48 \\
+\texttt{cerca\_razze}     & ``cani che abbaiano poco'' / ``cats good with kids'' & 41 \\
+\texttt{scegli\_opzione}  & ``il secondo'' / ``the last one'' & 26 \\
+\texttt{informa}          & ``è un gatto'' / ``the labrador'' (risposte brevi) & 31 \\
+\texttt{nlu\_fallback}    & generato dal \texttt{FallbackClassifier}, non addestrato & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Gli intent si dividono in tre gruppi:
+\begin{itemize}
+  \item \textbf{conversazione}: saluto, congedo, ringraziamento, aiuto, annulla e fuori tema; non
+        richiedono mai chiamate alle API;
+  \item \textbf{domande sulle razze}: informazioni, cura, confronto e ricerca, cioè le quattro funzioni
+        del chatbot;
+  \item \textbf{risposte brevi}: \texttt{scegli\_opzione}, per scegliere una razza da un elenco, e
+        \texttt{informa}, per rispondere alle domande del form di confronto (Capitolo~\ref{cap:dialogo}).
+\end{itemize}
+
+Il saluto ``ciao'' è un caso particolare, perché in italiano si usa anche per congedarsi. Il modello
+non può distinguere i due usi dal solo testo; se ne occupa l'azione di saluto, che risponde con un
+congedo quando ``ciao'' arriva dopo almeno un altro messaggio della conversazione.
+
+% ------------------------------------------------------------
+\section{Entità, sinonimi e lookup table}
+\label{sec:nlu_entita}
+Il modello estrae quattro entità:
+\begin{itemize}
+  \item \texttt{razza}: il nome di una razza, in inglese o in italiano;
+  \item \texttt{animale}: cane o gatto (\emph{cane}, \emph{cani}, \emph{micio}, \emph{dog}, \emph{cats}, \ldots);
+  \item \texttt{caratteristica}: la proprietà richiesta (\emph{abbaia}, \emph{perde pelo}, \emph{vive},
+        \emph{weigh}, \ldots);
+  \item \texttt{livello}: l'intensità richiesta in una ricerca (\emph{poco}, \emph{molto}, \emph{facili},
+        \emph{low}, \ldots).
+\end{itemize}
+
+Le parole che esprimono lo stesso concetto sono ricondotte a un unico valore tramite i
+\textbf{sinonimi}: ad esempio \emph{abbaia}, \emph{miagola}, \emph{bark} e \emph{meow} diventano tutti
+\texttt{vocalita}, mentre \emph{poco}, \emph{low} e \emph{difficili} diventano \texttt{basso}. Il file
+\texttt{nlu.yml} definisce 23 valori canonici con 155 sinonimi.
+
+Per le razze abbiamo scritto a mano due \textbf{lookup table}, cioè elenchi di nomi che il modello usa
+come indizio durante l'estrazione: 99 razze di cani e 61 di gatti, compilate da conoscenza generale e
+\emph{non} scaricate dalle API, nel rispetto del divieto di caching. Per i nomi italiani più comuni sono
+definiti sinonimi che portano al nome inglese usato dalle API: 48 per i cani (81 forme alternative,
+ad esempio \emph{pastore tedesco} $\rightarrow$ German Shepherd, \emph{bassotto} $\rightarrow$ Dachshund) e 21 per
+i gatti (40 forme, ad esempio \emph{certosino} $\rightarrow$ Chartreux).
+
+Le stesse lookup table hanno un secondo uso, nelle custom action: dicono se una razza è un cane o un
+gatto \textbf{senza interrogare le API}. Senza questa informazione, per ogni razza bisognerebbe provare
+prima l'API dei cani e poi quella dei gatti, sprecando una chiamata.
+
+% ------------------------------------------------------------
+\section{La pipeline}
+\label{sec:nlu_pipeline}
+La pipeline è la sequenza di componenti che trasforma il testo in intent ed entità
+(Codice~\ref{lst:pipeline}, Tabella~\ref{tab:pipeline}).
+
+\begin{lstlisting}[language=yaml, caption={Pipeline NLU in \texttt{config.yml}}, label={lst:pipeline}]
+pipeline:
+  - name: WhitespaceTokenizer
+  - name: RegexFeaturizer
+    use_lookup_tables: true
+    case_sensitive: false
+  - name: LexicalSyntacticFeaturizer
+  - name: CountVectorsFeaturizer
+  - name: CountVectorsFeaturizer
+    analyzer: char_wb
+    min_ngram: 1
+    max_ngram: 4
+  - name: DIETClassifier
+    epochs: 100
+    random_seed: 42
+    constrain_similarities: true
+  - name: EntitySynonymMapper
+  - name: FallbackClassifier
+    threshold: 0.6
+    ambiguity_threshold: 0.1
+\end{lstlisting}
+
+\begin{table}[H]
+\centering
+\caption{Componenti della pipeline NLU}
+\label{tab:pipeline}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.2cm} X}
+\toprule
+Componente & Ruolo \\
+\midrule
+\texttt{WhitespaceTokenizer} & Divide il testo in parole (\emph{token}) in corrispondenza degli spazi \\
+\texttt{RegexFeaturizer} & Segnala i token che compaiono nelle lookup table delle razze \\
+\texttt{LexicalSyntacticFeaturizer} & Descrive la forma dei token (maiuscole, cifre, posizione nella frase) \\
+\texttt{CountVectorsFeaturizer} (parole) & Rappresenta la frase come conteggio delle parole \\
+\texttt{CountVectorsFeaturizer} (caratteri) & Rappresenta la frase come conteggio delle sequenze di 1--4 caratteri \\
+\texttt{DIETClassifier} & Rete neurale che classifica l'intent ed estrae le entità~\cite{bunk2020diet} \\
+\texttt{EntitySynonymMapper} & Sostituisce i sinonimi con il valore canonico \\
+\texttt{FallbackClassifier} & Restituisce \texttt{nlu\_fallback} se l'intent non è affidabile \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Il cuore della pipeline è \textbf{DIET} (\emph{Dual Intent and Entity Transformer}), un modello basato
+su transformer che apprende insieme la classificazione dell'intent e il riconoscimento delle entità.
+Abbiamo fissato il seme casuale (\texttt{random\_seed}) perché, senza di esso, ogni addestramento
+parte da pesi iniziali diversi e produce un modello leggermente diverso: durante la valutazione
+abbiamo osservato errori che cambiavano da un addestramento all'altro (Capitolo~\ref{cap:valutazione}).
+
+Il \textbf{FallbackClassifier} sostituisce l'intent previsto con \texttt{nlu\_fallback} in due casi:
+quando la confidenza è inferiore a 0,6 e quando i primi due intent differiscono di meno di 0,1. Il
+secondo caso copre i messaggi ambigui, ad esempio una frase a metà tra una richiesta di informazioni e
+una di confronto. Le soglie sono un punto di partenza ragionevole, da calibrare osservando gli errori.
+
+% ------------------------------------------------------------
+\section{Un modello per due lingue}
+\label{sec:nlu_bilingue}
+Rasa associa a ogni modello una sola lingua, indicata nel campo \texttt{language} di
+\texttt{config.yml}. Per gestire italiano e inglese avevamo due alternative:
+\begin{itemize}
+  \item \textbf{due modelli separati}, uno per lingua: richiedono due addestramenti, due server Rasa e
+        un componente a monte che indirizzi ogni messaggio al modello giusto;
+  \item \textbf{un solo modello} addestrato su esempi in entrambe le lingue.
+\end{itemize}
+Abbiamo scelto la seconda soluzione, che è molto più semplice da mantenere. È possibile perché la
+pipeline non usa componenti legati a una lingua specifica (come i modelli linguistici di spaCy): divide
+il testo sugli spazi e lavora su parole e sequenze di caratteri, quindi tratta italiano e inglese allo
+stesso modo. Il campo \texttt{language} diventa una semplice etichetta. Le sequenze di caratteri rendono
+inoltre il modello tollerante ai refusi.
+
+Il costo di questa scelta è il raddoppio degli esempi di addestramento e il rischio che le frasi miste
+(``compare husky e labrador'') vengano attribuite alla lingua sbagliata. Per questo l'accuratezza va
+misurata separatamente per ciascuna lingua.
+
+\subsection{Riconoscimento della lingua}
+Il modello capisce l'intent ma non dice in che lingua rispondere. La lingua viene rilevata nelle custom
+action, a ogni messaggio, con un metodo volutamente semplice: si contano le parole del messaggio che
+compaiono in un elenco di parole tipiche dell'italiano (articoli, preposizioni, verbi frequenti) e in
+uno dell'inglese, e vince la lingua con più corrispondenze. Se il messaggio è ambiguo, come
+``beagle?'', si mantiene la lingua precedente; all'inizio della conversazione si assume l'italiano.
+Abbiamo escluso librerie di rilevamento automatico come \texttt{langdetect}, poco affidabili sui
+messaggi brevi tipici di una chat.
+
+La lingua è memorizzata nello slot \texttt{lingua} e determina:
+\begin{itemize}
+  \item quale variante usare per le risposte fisse, definite in \texttt{domain.yml} con una variante
+        per ciascun valore dello slot;
+  \item quale testo usare per le risposte generate dalle custom action, raccolte in un dizionario con le
+        stesse chiavi per le due lingue (modulo \texttt{i18n.py}).
+\end{itemize}
+I nomi delle razze restano in inglese, come nelle API, anche nelle risposte in italiano.
+
+% ------------------------------------------------------------
+\section{Conclusioni}
+\label{sec:nlu_conclusioni}
+\begin{itemize}
+  \item Il chatbot riconosce \textbf{12 intent} e \textbf{4 entità}, addestrati su 435 frasi in
+        italiano e in inglese.
+  \item Le \textbf{lookup table} delle razze, scritte a mano, servono sia al riconoscimento delle
+        entità sia a conoscere la specie senza chiamare le API.
+  \item Una pipeline \textbf{indipendente dalla lingua} permette di usare un solo modello per le due
+        lingue; la lingua della risposta è decisa da un semplice conteggio di parole.
+\end{itemize}
+
+% ============================================================
+%  CAPITOLO 4 - GESTIONE DEL DIALOGO
+% ============================================================
+\chapter{Gestione del dialogo}
+\label{cap:dialogo}
+
+% ------------------------------------------------------------
+\section{Introduzione}
+\label{sec:di_intro}
+Una volta interpretato il messaggio, Rasa deve decidere che cosa fare. In questo capitolo descriviamo
+gli strumenti usati per definire il comportamento del chatbot: le \emph{rules}, le \emph{stories}, il
+\emph{form} per il confronto tra razze e il meccanismo di \emph{fallback}. I file corrispondenti sono
+\texttt{data/rules.yml}, \texttt{data/stories.yml} e \texttt{domain.yml}.
+
+% ------------------------------------------------------------
+\section{Rules, stories e policy}
+\label{sec:di_policy}
+Rasa offre due modi complementari per descrivere i dialoghi:
+\begin{itemize}
+  \item le \textbf{rules} descrivono comportamenti brevi e fissi, che devono valere sempre (``a un
+        saluto rispondi con l'azione di saluto''); il chatbot ne ha 19;
+  \item le \textbf{stories} sono esempi di conversazioni su più turni, da cui il modello impara a
+        generalizzare a conversazioni mai viste; il chatbot ne ha 7.
+\end{itemize}
+
+La scelta dell'azione è affidata a tre \emph{policy}, consultate insieme:
+\begin{itemize}
+  \item la \textbf{RulePolicy} applica le rules e gestisce i form;
+  \item la \textbf{MemoizationPolicy} riconosce le conversazioni identiche a una story;
+  \item la \textbf{TEDPolicy}~\cite{vlasov2019ted}, basata su transformer, generalizza a partire dalle
+        stories considerando gli ultimi 5 turni.
+\end{itemize}
+
+Poiché quasi tutte le domande del chatbot si risolvono in un solo turno, la maggior parte del
+comportamento è descritta da rules (Tabella~\ref{tab:rules}); le stories coprono i dialoghi su più
+turni: scelta da un elenco, confronto con informazioni mancanti, interruzioni del confronto e una
+conversazione completa.
+
+\begin{table}[H]
+\centering
+\caption{Rules del chatbot}
+\label{tab:rules}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.4cm} X}
+\toprule
+Messaggio dell'utente & Azione \\
+\midrule
+\multicolumn{2}{l}{\emph{Domande singole}} \\
+\texttt{saluto}, \texttt{congedo}, \texttt{ringraziamento}, \texttt{aiuto} & Azione corrispondente (\texttt{action\_saluta}, \ldots) \\
+\texttt{info\_razza}, \texttt{cura\_razza}, \texttt{cerca\_razze} & Azione corrispondente \\
+\texttt{scegli\_opzione} & \texttt{action\_scegli\_opzione} \\
+\texttt{informa} (fuori dal form) & \texttt{action\_info\_razza}: ``beagle'' da solo è una richiesta di informazioni \\
+\texttt{nlu\_fallback}, \texttt{fuori\_tema} & \texttt{action\_fallback} \\
+\texttt{annulla} (fuori dal form) & \texttt{action\_annulla}: ``non c'è niente da annullare'' \\
+\addlinespace
+\multicolumn{2}{l}{\emph{Form di confronto}} \\
+\texttt{confronta\_razze} & Attiva \texttt{form\_confronto} \\
+Form completato & \texttt{action\_confronta\_razze} \\
+\texttt{aiuto}, \texttt{ringraziamento}, \texttt{nlu\_fallback}, \texttt{fuori\_tema} (nel form) & Risposta corrispondente, poi il form ripete la domanda \\
+\texttt{annulla} (nel form) & Chiusura del form, poi \texttt{action\_annulla}: ``confronto annullato'' \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------
+\section{Il form di confronto}
+\label{sec:di_form}
+Un \textbf{form} è un ciclo che chiede all'utente le informazioni mancanti finché un insieme di slot
+non è completo, e solo allora esegue l'azione finale. Lo usiamo per il confronto, che richiede due
+razze e, in alcuni casi, la loro specie. Il vantaggio rispetto a una singola azione è che le domande
+all'utente \textbf{non costano chiamate API}: le due chiamate partono solo quando tutti i dati sono
+disponibili (Figura~\ref{fig:form}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=8mm and 10mm]
+  \node[blocco] (avvio) {Intent\\\texttt{confronta\_razze}};
+  \node[blocco, right=of avvio] (estrai) {Estrazione e\\validazione\\\footnotesize (nessuna chiamata)};
+  \node[scelta, right=of estrai] (manca) {Manca\\uno slot?};
+  \node[blocco, above=10mm of manca] (chiedi) {Domanda\\\texttt{utter\_ask\_*}};
+  \node[blocco, below=10mm of manca] (confronta) {\texttt{action\_confronta\_razze}\\\footnotesize 2 chiamate, azzera gli slot};
+  \node[blocco, left=of chiedi] (risposta) {Risposta\\dell'utente};
+  \draw[freccia] (avvio) -- (estrai);
+  \draw[freccia] (estrai) -- (manca);
+  \draw[freccia] (manca) -- node[etichetta, right] {sì} (chiedi);
+  \draw[freccia] (manca) -- node[etichetta, right] {no} (confronta);
+  \draw[freccia] (chiedi) -- (risposta);
+  \draw[freccia] (risposta) -- (estrai);
+\end{tikzpicture}
+\caption{Funzionamento del form di confronto: le domande all'utente si ripetono finché mancano dati,
+le chiamate API partono solo alla fine}
+\label{fig:form}
+\end{figure}
+
+\subsection{Slot e domande}
+Il form usa quattro slot: \texttt{razza\_1}, \texttt{razza\_2}, \texttt{specie\_1} e \texttt{specie\_2}.
+Le razze sono sempre richieste; la specie di una razza è richiesta \textbf{solo se non si ricava} dalle
+lookup table né dal messaggio (``il cane X''). L'elenco degli slot richiesti è quindi
+\emph{dinamico}: lo calcola, a ogni turno, il metodo \texttt{required\_slots} dell'azione di
+validazione \texttt{validate\_form\_confronto}. Nel caso più comune l'utente scrive entrambe le razze
+nel primo messaggio (``confronta husky e labrador'') e il form si completa senza fare domande.
+
+Per ogni slot mancante il form usa una risposta fissa, \texttt{utter\_ask\_razza\_1},
+\texttt{utter\_ask\_razza\_2}, \texttt{utter\_ask\_specie\_1} o \texttt{utter\_ask\_specie\_2}, con una
+variante per lingua. Le domande sulla specie hanno due pulsanti, Cane e Gatto, che inviano
+direttamente la risposta.
+
+\subsection{Estrazione e validazione}
+Rasa offre mappature predefinite per riempire uno slot da un'entità, ma prendono solo la prima entità
+del messaggio: con ``confronta husky e labrador'' andrebbe perso il secondo nome. Per questo gli slot
+del form usano una mappatura \emph{custom}: l'azione di validazione legge \textbf{tutte} le entità
+\texttt{razza} del messaggio e le assegna, nell'ordine, agli slot ancora vuoti. Durante l'estrazione:
+\begin{itemize}
+  \item i nomi italiani sono convertiti in quelli inglesi tramite i sinonimi;
+  \item una razza assente dalle lookup table viene \textbf{accettata}, perché le API potrebbero
+        conoscerla, ma in tal caso il form chiede se è un cane o un gatto. Se il modello non la riconosce
+        come entità, si usa direttamente il testo della risposta, purché breve;
+  \item se l'utente indica due volte la stessa razza, la seconda viene rifiutata con un messaggio
+        (``hai già indicato Beagle: scegli una razza diversa'') e la domanda viene ripetuta.
+\end{itemize}
+
+\subsection{Interruzioni}
+Durante un form l'utente può fare altro: chiedere aiuto, ringraziare, scrivere qualcosa di non
+pertinente o rinunciare. Rasa gestisce questi casi così: se l'azione di validazione non estrae nulla
+dal messaggio, il form ``rifiuta'' il turno e lascia decidere alle rules della
+Tabella~\ref{tab:rules}. Dopo la risposta il form riprende dalla domanda in sospeso, conservando gli
+slot già raccolti; con \texttt{annulla} invece si chiude e gli slot vengono azzerati.
+
+Questo meccanismo ha una conseguenza non ovvia, che abbiamo verificato nel codice di Rasa: il form
+considera il turno gestito se l'azione di validazione imposta \emph{un qualsiasi} slot, anche non legato
+al form. In una prima versione l'azione aggiornava sempre lo slot \texttt{lingua}, e questo avrebbe
+impedito alle rules di intervenire. Nella versione finale l'azione imposta la lingua solo quando il
+messaggio è davvero una risposta al form (intent \texttt{confronta\_razze} o \texttt{informa}).
+
+% ------------------------------------------------------------
+\section{Disambiguazione}
+\label{sec:di_disambiguazione}
+Poiché le API cercano i nomi in modo parziale, una domanda come ``parlami del retriever'' restituisce
+6 razze. In questo caso il chatbot le elenca, numerate, e chiede quale si intende. L'utente può
+rispondere con un ordinale (``il secondo'', ``the last one''), con un numero o con il nome.
+
+Per interpretare la risposta, il chatbot salva nello slot \texttt{razze\_candidate} \textbf{solo i nomi}
+mostrati all'utente, insieme al tipo di richiesta (informazioni o cura) e all'eventuale caratteristica.
+Non salva i dati delle razze: quando l'utente sceglie, viene fatta una nuova chiamata con il nome
+esatto. È una chiamata in più, ma rispetta il divieto di caching, e la scelta conta come una nuova
+domanda con un proprio budget di 2 chiamate.
+
+% ------------------------------------------------------------
+\section{Fallback}
+\label{sec:di_fallback}
+L'azione \texttt{action\_fallback} gestisce i messaggi che il chatbot non può soddisfare:
+\begin{itemize}
+  \item con \texttt{fuori\_tema} il messaggio è stato capito ma non riguarda cani e gatti; il chatbot
+        lo spiega e propone tre domande di esempio;
+  \item con \texttt{nlu\_fallback} il messaggio non è stato capito; il chatbot chiede di riformulare.
+        Se però il messaggio contiene una razza riconosciuta, la risposta diventa mirata (``Vuoi
+        informazioni sul Beagle o sapere come prendertene cura?'') con due pulsanti che inviano
+        direttamente la richiesta corrispondente.
+\end{itemize}
+La stessa azione è usata anche come \emph{fallback di dialogo}, cioè quando sono le policy a non sapere
+quale azione eseguire (confidenza inferiore a 0,3). In nessun caso il fallback chiama le API.
+Abbiamo scartato il fallback in due fasi offerto da Rasa (``intendevi X?''), che richiede intent di
+conferma e diniego non presenti nel chatbot: i pulsanti mirati ottengono un effetto simile in modo più
+semplice.
+
+% ------------------------------------------------------------
+\section{Conclusioni}
+\label{sec:di_conclusioni}
+\begin{itemize}
+  \item Il dialogo è descritto da \textbf{19 rules} e \textbf{7 stories}: le rules coprono le domande
+        singole, le stories i dialoghi su più turni.
+  \item Il \textbf{form di confronto} raccoglie le informazioni mancanti senza chiamare le API, chiede
+        la specie solo quando serve e gestisce interruzioni e annullamento.
+  \item La \textbf{disambiguazione} conserva solo i nomi mostrati all'utente, mai i dati delle API.
+  \item Il \textbf{fallback} non chiama mai le API e, quando riconosce una razza, propone pulsanti mirati.
+\end{itemize}
+
+% ============================================================
+%  CAPITOLO 5 - CUSTOM ACTION E API
+% ============================================================
+\chapter{Custom action e integrazione con le API}
+\label{cap:azioni}
+
+% ------------------------------------------------------------
+\section{Introduzione}
+\label{sec:az_intro}
+Le custom action sono l'unica parte del chatbot che interroga le API. In questo capitolo descriviamo
+come sono organizzate, come garantiscono il rispetto dei limiti di utilizzo e come producono le risposte
+per le quattro funzioni del chatbot.
+
+\subsection{Organizzazione del codice}
+Il codice delle azioni si trova nella cartella \texttt{codice/actions} ed è diviso in moduli
+(Tabella~\ref{tab:moduli}).
+
+\begin{table}[H]
+\centering
+\caption{Moduli delle custom action}
+\label{tab:moduli}
+\small
+\begin{tabularx}{\textwidth}{l r X}
+\toprule
+Modulo & Righe & Contenuto \\
+\midrule
+\texttt{actions.py}    & 715 & Le 11 custom action e la validazione del form \\
+\texttt{api\_client.py}& 248 & Client delle API, budget per domanda, contatore delle chiamate \\
+\texttt{cura.py}       & 208 & Regole per i requisiti di cura \\
+\texttt{i18n.py}       & 176 & Riconoscimento della lingua e testi in italiano e in inglese \\
+\texttt{normalizza.py} & 112 & Conversione delle risposte nel profilo comune (Sezione~\ref{sec:api_normalizzazione}) \\
+\texttt{razze.py}      & 102 & Lettura delle lookup table, normalizzazione dei nomi, specie \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------
+\section{Rispetto dei limiti di utilizzo}
+\label{sec:az_limiti}
+Ogni domanda dell'utente attiva \textbf{una sola} custom action. Questo permette di trasformare il
+limite di 2 chiamate per domanda in un vincolo verificato dal codice, e non solo in una regola di
+progetto. Tutte le chiamate passano dal metodo \texttt{cerca} della classe \texttt{ApiClient}, che
+applica tre controlli nell'ordine mostrato nel Codice~\ref{lst:cerca}.
+
+\begin{lstlisting}[language=Python, caption={Controlli eseguiti prima di ogni chiamata (estratto da \texttt{api\_client.py})}, label={lst:cerca}]
+def cerca(self, specie, params, budget):
+    endpoint = ENDPOINT[specie]            # "dogs" o "cats"
+    budget.consume()                       # 1) max 2 chiamate per domanda
+    self.limiter.verifica()                # 2) soglie orarie e mensili, blocco dopo un 429
+    self.limiter.registra(endpoint)        # 3) registra l'orario PRIMA della richiesta
+    r = self.session.get(BASE_URL.format(endpoint=endpoint), params=params,
+                         headers={"X-Api-Key": self.api_key}, timeout=self.timeout)
+    if r.status_code == 429:
+        self.limiter.blocca_per_un_ora()
+        raise RateLimitReached("429", time.time() + 3600)
+    ...
+\end{lstlisting}
+
+\begin{enumerate}
+  \item \textbf{Budget per domanda.} Ogni azione crea un oggetto \texttt{CallBudget} con un massimo di
+        2 chiamate. Una terza chiamata solleva un'eccezione prima che la richiesta parta.
+  \item \textbf{Contatore persistente.} La classe \texttt{RateLimiter} conserva nel file
+        \texttt{usage/\allowbreak api\_usage.json} l'orario e l'endpoint di ogni chiamata, e nient'altro. Prima di
+        ogni chiamata conta quelle dell'ultima ora (finestra mobile) e del mese corrente, e blocca la
+        richiesta se si è raggiunta la soglia di 95 o di \num{2950}. Il contatore è unico per le due
+        API, come il limite reale.
+  \item \textbf{Registrazione anticipata.} L'orario viene registrato prima della richiesta, perché anche
+        una richiesta fallita potrebbe essere conteggiata dal fornitore: è una stima prudente.
+\end{enumerate}
+
+Il contatore vede solo le chiamate del chatbot, non quelle fatte con la stessa chiave in altri modi
+(ad esempio le prove manuali). È quindi una stima per difetto; i margini di 5 richieste all'ora e 50 al
+mese servono ad assorbire queste chiamate esterne. La protezione finale è la risposta HTTP 429 (``troppe
+richieste''): quando arriva, il chatbot si blocca per un'ora e avvisa l'utente.
+
+Due variabili d'ambiente servono ai test: \texttt{USAGE\_FILE} sposta il contatore in un file
+temporaneo, e \texttt{API\_MOCK=1} sostituisce le API con una manciata di razze fittizie scritte a mano,
+così che i test automatici non consumino richieste.
+
+% ------------------------------------------------------------
+\section{Le quattro funzioni}
+\label{sec:az_funzioni}
+
+\subsection{Informazioni su una razza}
+L'azione \texttt{action\_info\_razza} cerca la razza per nome e mostra una scheda con durata della
+vita, peso, altezza e punteggi principali, oppure, se la domanda riguarda una caratteristica, solo quel
+dato (``Siamese Cat -- Miagolio: 5/5''). La specie viene ricavata, nell'ordine, dal messaggio e dalle
+lookup table; se resta ignota, si interroga prima l'API dei cani e, se non trova nulla, quella dei gatti,
+restando nel budget di 2 chiamate. Se la caratteristica non esiste per quella specie (ad esempio la
+facilità di addestramento per un gatto) o manca nei dati (come \texttt{meowing} per alcune razze), il
+chatbot lo dice esplicitamente.
+
+\subsection{Requisiti di cura}
+Le API non descrivono la cura degli animali, ma forniscono punteggi da cui si possono ricavare
+indicazioni generali. Il modulo \texttt{cura.py} li traduce con regole scritte a mano: ogni punteggio
+viene ricondotto a una \textbf{fascia}, bassa (1--2), media (3) o alta (4--5), e a ogni fascia
+corrisponde una frase (Tabella~\ref{tab:cura}). La suddivisione in tre fasce è una scelta di progetto:
+distingue i casi chiaramente bassi da quelli chiaramente alti, senza attribuire ai punteggi una
+precisione che non hanno.
+
+\begin{table}[H]
+\centering
+\caption{Regole per i requisiti di cura}
+\label{tab:cura}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm} X c c}
+\toprule
+Punteggio & Indicazione & Cani & Gatti \\
+\midrule
+\texttt{energy}         & Attività fisica quotidiana (circa 30 minuti, un'ora, 1--2 ore) & sì & -- \\
+\texttt{playfulness}    & Tempo di gioco e arricchimento dell'ambiente (per i gatti sostituisce \texttt{energy}) & sì & sì \\
+\texttt{grooming}       & Frequenza della spazzolatura e del toelettatore & sì & sì (invertito) \\
+\texttt{shedding}       & Pulizia della casa, avvertenza per chi soffre di allergie & sì & sì \\
+\texttt{coat\_length}   & Cura del mantello & sì & -- \\
+\texttt{drooling}       & Igiene (bava) & sì & -- \\
+\texttt{trainability}   & Impegno nell'addestramento & sì & -- \\
+vocalità                & Rumorosità, contesto condominiale & sì & se presente \\
+\texttt{general\_health}& Frequenza dei controlli veterinari & -- & sì \\
+peso                    & Spazio necessario e taglia degli accessori & sì & sì \\
+durata della vita       & Impegno a lungo termine & sì & sì \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le indicazioni sono ordinate per \textbf{impegno richiesto}: prima quelle in fascia alta. Per alcuni
+punteggi l'impegno va letto al contrario: una razza con facilità di addestramento alta, o con salute
+generale alta, richiede \emph{meno} impegno. Si mostrano al massimo 6 indicazioni basate sui
+punteggi, più spazio e durata della vita, seguite da un avviso fisso: si tratta di indicazioni generali,
+e per alimentazione, vaccini e salute occorre rivolgersi a un veterinario. Questi argomenti non sono
+trattati perché le API non forniscono dati al riguardo.
+
+\subsection{Confronto tra due razze}
+Alla chiusura del form, \texttt{action\_confronta\_razze} fa esattamente due chiamate, una per razza, e
+mostra i campi affiancati. Se le razze sono della stessa specie si usano tutti i campi di quella
+specie; se sono un cane e un gatto, solo i campi comuni (Sezione~\ref{sec:api_normalizzazione}). In
+questo caso la riga della vocalità confronta abbaio e miagolio, con una nota: le scale sono simili ma
+non equivalenti, perché l'abbaio di solito disturba di più. Due casi richiedono attenzione per non
+superare il budget:
+\begin{itemize}
+  \item se un nome corrisponde a più razze, si usa quella con il nome identico; se non esiste, il
+        chatbot elenca le alternative e chiede di ripetere il confronto con il nome preciso;
+  \item se una razza non viene trovata nella specie indicata, il chatbot lo segnala e non riprova con
+        l'altra specie, perché servirebbe una terza chiamata.
+\end{itemize}
+
+\subsection{Ricerca per caratteristiche}
+La ricerca è la funzione in cui il budget pesa di più, perché i filtri delle API sono esatti mentre
+l'utente esprime livelli approssimativi. La funzione \texttt{piano\_ricerca} traduce la richiesta in
+chiamate:
+\begin{itemize}
+  \item ogni livello corrisponde a un insieme di valori: \emph{basso} a 1 e 2, \emph{medio} a 3,
+        \emph{alto} a 4 e 5 (per il \texttt{grooming} dei gatti i valori sono invertiti);
+  \item le caratteristiche con un solo valore e i filtri a intervallo (taglia, peso, altezza, durata
+        della vita) diventano parametri di una sola chiamata;
+  \item la \textbf{prima} caratteristica con due valori genera due chiamate, una per valore, i cui
+        risultati vengono uniti;
+  \item le eventuali altre caratteristiche con due valori si applicano filtrando in memoria i risultati
+        appena ricevuti, che vengono poi scartati.
+\end{itemize}
+Ad esempio, ``cani piccoli che abbaiano poco'' diventa due chiamate:
+\texttt{max\_weight=25, barking=1} e \texttt{max\_weight=25, barking=2}. Poiché ogni chiamata
+restituisce al massimo 20 razze, quando una chiamata ne restituisce 20 il chatbot avverte che
+potrebbero essercene altre. La ricerca per \texttt{meowing} non è possibile, perché le API la
+rifiutano; in quel caso il chatbot lo spiega ed elenca le caratteristiche ricercabili.
+
+% ------------------------------------------------------------
+\section{Costo delle funzioni}
+\label{sec:az_costi}
+La Tabella~\ref{tab:costi} riassume il numero di chiamate richiesto da ciascuna funzione.
+
+\begin{table}[H]
+\centering
+\caption{Chiamate API per funzione}
+\label{tab:costi}
+\small
+\begin{tabularx}{\textwidth}{l c X}
+\toprule
+Funzione & Chiamate & Note \\
+\midrule
+Informazioni, cura & 1 & 2 se la specie non è nota \\
+Scelta da un elenco & 1 & Nuova domanda, con un nuovo budget \\
+Confronto & 2 & Una per razza, solo alla chiusura del form \\
+Ricerca & 1--2 & 2 con livelli ``basso'' o ``alto'' sui punteggi \\
+Saluti, aiuto, annulla, fallback & 0 & \\
+Domande del form & 0 & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------
+\section{Conclusioni}
+\label{sec:az_conclusioni}
+\begin{itemize}
+  \item Il limite di \textbf{2 chiamate per domanda} è garantito dal codice: ogni domanda attiva una sola
+        azione con un proprio budget.
+  \item Un \textbf{contatore persistente e condiviso} tra le due API rispetta i limiti orario e mensile
+        salvando solo gli orari delle chiamate, mai i dati.
+  \item I \textbf{requisiti di cura} sono ricavati dai punteggi con regole esplicite a tre fasce, ordinate
+        per impegno e accompagnate da un avviso.
+  \item La \textbf{ricerca} traduce livelli approssimativi in filtri esatti, usando al più due chiamate e
+        filtrando in memoria i risultati.
+\end{itemize}
+
+% ============================================================
+%  CAPITOLO 6 - VALUTAZIONE
+% ============================================================
+\chapter{Valutazione}
+\label{cap:valutazione}
+
+% ------------------------------------------------------------
+\section{Introduzione}
+\label{sec:va_intro}
+Abbiamo valutato il chatbot su quattro livelli: la logica delle custom action, la comprensione del
+linguaggio, la gestione del dialogo e il funzionamento con le API reali. Una regola ha guidato tutta la
+valutazione: \textbf{i test automatici non consumano richieste}. Usano tutti la modalità con dati
+fittizi o richieste simulate, e le chiamate reali sono riservate alla prova finale.
+
+% ------------------------------------------------------------
+\section{Test della logica}
+\label{sec:va_pytest}
+La logica delle custom action è verificata da 38 test automatici scritti con pytest
+(Tabella~\ref{tab:pytest}), che passano tutti.
+
+\begin{table}[H]
+\centering
+\caption{Test automatici della logica}
+\label{tab:pytest}
+\small
+\begin{tabularx}{\textwidth}{l r X}
+\toprule
+File & Test & Cosa verificano \\
+\midrule
+\texttt{test\_api\_client.py} & 8 & Blocco della terza chiamata, contatore condiviso tra cani e gatti, soglie orarie e mensili, blocco di un'ora dopo un HTTP 429, presenza su disco dei soli orari \\
+\texttt{test\_cura.py} & 15 & Confini delle fasce, inversione del \texttt{grooming} dei gatti, assenza di \texttt{meowing} senza errori, ordine per impegno, presenza dell'avviso, testi in entrambe le lingue \\
+\texttt{test\_form.py} & 15 & Estrazione di due razze da un messaggio, razza ripetuta, razza sconosciuta, slot dinamici, confronto con 2 chiamate, disambiguazione, ricerca, fallback senza chiamate \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------
+\section{Comprensione del linguaggio}
+\label{sec:va_nlu}
+
+\subsection{Test per lingua}
+Per misurare l'accuratezza separatamente nelle due lingue abbiamo scritto due insiemi di test, uno per
+l'italiano e uno per l'inglese, ciascuno con 41 frasi diverse da quelle di addestramento. La
+Tabella~\ref{tab:nlu_risultati} riporta i risultati del primo modello e di quello finale.
+
+\begin{table}[H]
+\centering
+\caption{Accuratezza della NLU sui test per lingua}
+\label{tab:nlu_risultati}
+\begin{tabular}{l c c c c}
+\toprule
+ & \multicolumn{2}{c}{Primo modello} & \multicolumn{2}{c}{Modello finale} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Metrica & IT & EN & IT & EN \\
+\midrule
+Accuratezza intent       & \SI{97.6}{\percent} & \SI{92.7}{\percent} & \SI{100}{\percent} & \SI{100}{\percent} \\
+F1 delle entità (pesato) & 0,970 & 0,984 & 0,984 & 0,970 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Il primo modello sbagliava una frase italiana e tre inglesi. Due errori inglesi avevano confidenza
+molto bassa (0,26 e 0,28): nel chatbot reale il FallbackClassifier li avrebbe trasformati in una
+richiesta di riformulare. L'errore più interessante era invece ``parlami del dalmata'', classificato
+come confronto con confidenza 1,0, e lo stesso accadeva in inglese con ``tell me about the dalmatian''.
+La causa era nei dati: negli esempi di addestramento il dalmata compariva \textbf{solo in una frase di
+confronto}, e il modello aveva associato la razza stessa a quell'intent.
+
+\subsection{Sonda sulle razze}
+Per capire se il problema riguardasse altre razze abbiamo costruito una \textbf{sonda}: per ognuno dei
+281 nomi delle lookup table (nomi inglesi e sinonimi italiani) si generano 8 frasi modello, per
+informazioni, cura e confronto, in entrambe le lingue, per un totale di \num{2248} frasi. In parallelo,
+uno script elenca le razze che nei dati compaiono solo negli esempi di confronto o solo in quelli di cura.
+
+Abbiamo quindi corretto i dati in più passaggi, riaddestrando ogni volta il modello
+(Tabella~\ref{tab:sonda}).
+
+\begin{table}[H]
+\centering
+\caption{Errori della sonda (su \num{2248} frasi) nelle successive correzioni dei dati}
+\label{tab:sonda}
+\small
+\begin{tabularx}{\textwidth}{c r >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+Passo & Errori & Causa individuata & Correzione \\
+\midrule
+1 & 20 (\SI{0.9}{\percent}) & Dalmata e pastore australiano solo in frasi di confronto & Frasi di informazioni e cura per le razze presenti in un solo intent \\
+2 & 30 (\SI{1.3}{\percent}) & ``what do you know about the X?'' scambiato per aiuto, simile all'esempio ``what do you know?'' & Frasi di informazioni con quella costruzione; seme casuale fisso \\
+3 & 3 (\SI{0.1}{\percent}) & ``cavalier'' simile a ``cavalli'' (fuori tema); ``gestire'' e ``take care'' ambigui & Frasi mirate \\
+4--6 & 3--6 & Pastore tedesco, belgian malinois, german shorthaired pointer presenti in un solo intent & Ogni razza delle frasi di confronto e di cura compare anche in un altro intent \\
+Finale & 7 (\SI{0.3}{\percent}) & Nomi lunghi o italiani in ``how do I take care of a X?'' & Nessuna \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Due osservazioni emergono da questo processo:
+\begin{itemize}
+  \item il passo 2 mostra che \textbf{gli errori cambiavano da un addestramento all'altro} anche per
+        motivi casuali: per questo abbiamo fissato il seme casuale, così che addestramenti ripetuti
+        sugli stessi dati siano confrontabili;
+  \item nei passi 4--6 la stessa causa si è ripresentata con razze diverse, compresa una (belgian
+        malinois) introdotta proprio da una correzione. La regola generale che ne abbiamo ricavato è che
+        \textbf{ogni razza presente negli esempi di un intent ``specifico'' (confronto, cura) deve
+        comparire anche in un altro intent}. Lo script di controllo la verifica automaticamente.
+\end{itemize}
+I 7 errori residui riguardano tutti la stessa frase inglese con nomi lunghi o italiani (ad esempio
+``how do I take care of a bovaro del bernese?''), un uso poco realistico. Ci siamo fermati a questo
+punto perché ulteriori correzioni spostavano questi pochi errori su altre razze.
+
+\subsection{Una precisazione sui risultati}
+Alcune correzioni (passi 2 e 3) sono partite da errori osservati nei test per lingua. Non abbiamo mai
+copiato frasi di test nei dati di addestramento, ma i test non sono più del tutto ``mai visti'': il
+\SI{100}{\percent} della Tabella~\ref{tab:nlu_risultati} va quindi considerato ottimistico. La sonda,
+che copre tutte le razze, è un indicatore più affidabile. Una valutazione rigorosa richiederebbe un
+nuovo insieme di test, scritto da chi non ha partecipato alla costruzione dei dati.
+
+% ------------------------------------------------------------
+\section{Gestione del dialogo}
+\label{sec:va_dialogo}
+Il dialogo è verificato con 11 \emph{test stories}, conversazioni complete con le azioni attese,
+eseguite con l'action server in modalità fittizia. Coprono le due conversazioni complete (italiano e
+inglese) e tutti i percorsi del form: entrambe le razze nel primo messaggio, una sola razza, razza
+sconosciuta con richiesta della specie, razza ripetuta, richiesta di aiuto, ringraziamento e messaggio
+fuori tema durante il form, annullamento; più la scelta da un elenco. Tutte le 11 conversazioni e tutte
+le 75 azioni previste risultano corrette.
+
+% ------------------------------------------------------------
+\section{Prova con le API reali}
+\label{sec:va_reale}
+Infine abbiamo provato il chatbot con le API reali, tramite l'interfaccia REST di Rasa, con una
+conversazione di 18 messaggi in italiano e in inglese che tocca tutte le funzioni. Ne riportiamo alcuni
+passaggi.
+
+\begin{quote}\small
+\utente{quanto miagola un siamese?}
+\risposta{Siamese Cat -- Miagolio: 5/5}
+\utente{confronta husky e persiano}
+\risposta{Confronto: Siberian Husky (cane) vs Persian (gatto)\\
+Aspettativa di vita: 12--14 anni | 10--15 anni\\
+Peso: 15.9--27.2 kg | 3.2--5.4 kg\\
+\ldots\\
+Vocalità (abbaio vs miagolio): 5/5 | 3/5\\
+Nota: la vocalità mette a confronto abbaio e miagolio; le scale sono simili ma non equivalenti\ldots}
+\utente{parlami del retriever}
+\risposta{Ho trovato più razze per ``Retriever'': 1.~Chesapeake Bay Retriever, 2.~Curly-Coated Retriever,
+\ldots, 6.~Nova Scotia Duck Tolling Retriever. Quale intendi?}
+\utente{il secondo}
+\risposta{Curly-Coated Retriever (cane) -- Aspettativa di vita: 10--12 anni \ldots}
+\utente{compare the pug}
+\risposta{Which breed should I compare Pug with?}
+\utente{the labrador}
+\risposta{Comparison: Pug (dog) vs Labrador Retriever (dog) \ldots}
+\end{quote}
+
+La conversazione ha richiesto \textbf{14 chiamate} per 18 messaggi, esattamente quelle previste dalla
+Tabella~\ref{tab:costi}, senza mai superare le 2 per domanda. Con una chiamata in più abbiamo verificato
+che i filtri sui punteggi sono esatti (Tabella~\ref{tab:verifiche}).
+
+La prova ha anche fatto emergere due difetti nelle risposte della ricerca, poi corretti: il chatbot
+scriveva ``Ecco 40 cani'' anche quando le due chiamate avevano restituito il massimo di 20 risultati
+ciascuna, e quindi potevano esisterne altri; inoltre la frase inglese ``with high good with children''
+risultava poco naturale. Ora il chatbot avverte che i risultati potrebbero essere parziali e usa la
+formula ``rated high for''.
+
+% ------------------------------------------------------------
+\section{Conclusioni}
+\label{sec:va_conclusioni}
+\begin{itemize}
+  \item I \textbf{38 test della logica} e le \textbf{11 test stories} passano tutti, senza consumare
+        richieste alle API.
+  \item Il modello finale classifica correttamente tutte le frasi dei test per lingua e sbaglia
+        \textbf{7 frasi su \num{2248}} della sonda sulle razze; il primo risultato è però ottimistico.
+  \item L'errore più rilevante dipendeva dai \textbf{dati}, non dal modello: una razza presente negli
+        esempi di un solo intent viene associata a quell'intent.
+  \item Con le API reali il chatbot ha usato \textbf{esattamente le chiamate previste}.
+\end{itemize}
+
+% ============================================================
+%  CAPITOLO 7 - CONCLUSIONI
+% ============================================================
+\chapter{CONCLUSIONI}
+\label{cap:conclusioni}
+
+In questo progetto abbiamo realizzato con Rasa Open Source un chatbot basato su intent che dialoga in
+italiano e in inglese su razze di cani e gatti. Il chatbot fornisce informazioni su una razza, confronta
+due razze anche di specie diverse, cerca razze per caratteristiche e suggerisce i requisiti di cura,
+usando come fonte le API Dogs e Cats di API Ninjas.
+
+Il vincolo che ha guidato il progetto è stato il \textbf{limite di utilizzo delle API}: poche richieste,
+condivise tra due servizi, e nessuna possibilità di memorizzare i dati. Lo abbiamo rispettato con un
+budget di 2 chiamate per domanda verificato dal codice, un contatore persistente che salva solo gli orari
+delle chiamate e alcune scelte di progetto che evitano chiamate inutili: lookup table scritte a mano per
+conoscere la specie, un form che raccoglie tutte le informazioni prima di chiamare le API e un
+fallback che non le chiama mai.
+
+La valutazione ha mostrato che un unico modello con una pipeline indipendente dalla lingua gestisce bene
+le due lingue. Ha anche mostrato che, con un dataset piccolo, la qualità dipende soprattutto dalla
+\textbf{distribuzione degli esempi}: una razza citata in un solo intent basta a far sbagliare il
+modello. Strumenti semplici, come una sonda su tutte le razze e un controllo automatico dei dati, si
+sono rivelati più utili della sola misura di accuratezza su un piccolo insieme di test.
+
+\section*{Limiti}
+\begin{itemize}
+  \item I dati dipendono interamente dalle API, che hanno ricerche per nome parziali, un campo non
+        documentato (\texttt{meowing}) e alcuni valori discutibili.
+  \item Le lookup table coprono 160 razze: le altre vengono riconosciute meno bene e richiedono di
+        indicare la specie nel confronto.
+  \item I requisiti di cura sono indicazioni generali ricavate da punteggi da 1 a 5, non un parere
+        veterinario.
+  \item I test per lingua sono piccoli (41 frasi ciascuno) e, come discusso, non più del tutto
+        indipendenti dai dati di addestramento.
+\end{itemize}
+
+\section*{Sviluppi futuri}
+\begin{itemize}
+  \item Valutare il chatbot con utenti reali e con un nuovo insieme di test scritto da persone esterne
+        al progetto.
+  \item Ampliare le lookup table e gli esempi, mantenendo la regola per cui ogni razza compare in più
+        intent.
+  \item Pubblicare il chatbot su un canale di messaggistica, usando i connettori già offerti da Rasa.
+\end{itemize}
+
+% -------------------- Bibliografia --------------------
+\bibliographystyle{ieeetr}
+\bibliography{bibl}
+
+\end{document}
