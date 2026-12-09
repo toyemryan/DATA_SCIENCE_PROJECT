@@ -1,0 +1,757 @@
+\documentclass[11pt]{report}
+
+% ==================== Lingua e caratteri ====================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[italian]{babel}
+\DeclareUnicodeCharacter{03BC}{\textmu}   % carattere μ (micro)
+\DeclareUnicodeCharacter{00B5}{\textmu}   % carattere µ (micro)
+
+% ==================== Titoli dei capitoli ====================
+\usepackage{titlesec}
+\titleformat{\chapter}
+  {\normalfont\LARGE\bfseries}{\thechapter}{1em}{}
+\titlespacing*{\chapter}{0pt}{3.5ex plus 1ex minus .2ex}{2.3ex plus .2ex}
+
+% ==================== Impaginazione e pacchetti ====================
+\usepackage{tabularx}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}   % colonna di larghezza automatica, allineata a sinistra
+\usepackage[margin=1.2in]{geometry}
+\usepackage[toc,page]{appendix}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\usepackage{forest}
+\usetikzlibrary{trees, shapes.geometric, arrows.meta, positioning}
+\usepackage{verbatim}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{xcolor}
+\usepackage{booktabs}     % \toprule, \midrule, \bottomrule
+\usepackage{siunitx}      % \SI, \num, unità di misura
+\sisetup{output-decimal-marker={,}, group-separator={.}, group-minimum-digits=4, per-mode=symbol}
+\usepackage{url}
+\setlength{\emergencystretch}{3em}   % evita le righe che escono dal margine (nomi lunghi in \texttt)
+
+% ==================== Cartelle delle immagini ====================
+\graphicspath{{images/}{../1_PRE_PROCESSING/figures/}{../2_NLP_ANALYSIS/figures/}}
+
+% ==================== Stili per il codice ====================
+\lstset{
+    basicstyle=\ttfamily\normalsize,
+    breaklines=true,
+    moredelim=[is][\color{red}\itshape]{|R|}{|R|}
+}
+\definecolor{custom_green}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+\definecolor{custom_blue}{rgb}{0.05, 0.05, 0.97}
+\definecolor{custom_brown}{rgb}{0.69, 0.38, 0.10}
+\definecolor{custom_purple}{rgb}{0.58, 0.00, 0.82}
+\definecolor{custom_orange}{rgb}{0.94, 0.59, 0.09}
+
+\lstdefinelanguage{Python}{
+    keywords={from, import, def, return, as, in, len, if, elif, else, for, while},
+    breakatwhitespace=false,
+    breaklines=true,
+    morecomment=[l]{\#},
+    morestring=[b]",
+    commentstyle=\color{red},
+    keywordstyle=\color{custom_purple},
+    stringstyle=\color{custom_green},
+    basicstyle=\ttfamily\footnotesize,
+    captionpos=b,
+    showstringspaces=false,
+    showtabs=false,
+    numbers=left,
+    numbersep=5pt,
+    numberstyle=\tiny\color{black},
+    rulecolor=\color{black},
+    tabsize=5,
+    title=\lstname,
+}
+
+% ============================================================
+\begin{document}
+\captionsetup[figure]{margin=1.5cm,font=small,labelfont={bf},name={Figura},labelsep=colon,textfont={it}}
+\captionsetup[table]{margin=1.5cm,font=small,labelfont={bf},name={Tabella},labelsep=colon,textfont={it}}
+
+% -------------------- Frontespizio --------------------
+\begin{titlepage}
+  \begin{center}
+    \LARGE {\scshape{Università Politecnica delle Marche}}\\[0.5cm]
+    \LARGE {\scshape{Ingegneria Informatica e dell'Automazione}}\\[0.7cm]
+    \linespread{1}
+    \huge {\bfseries Applicazione delle tecniche di NLP alla classificazione dei tweet sul cambiamento climatico}\\[1cm]    
+    \linespread{1}
+    \includegraphics[width=5cm]{images/logoUnivpm.jpg}\\[0.5cm]
+    \linespread{1.2}
+    \Large Corso di\\
+    \Large {\scshape{DATA SCIENCE}} \\[0.3cm]
+    \Large {Anno accademico 2026-2027 \\[0.8cm]}
+    {\Large Studenti:}
+    \hfill {\Large Professore:}\\
+    {\Large TOYEM TEZEM RYAN PARFAIT}
+    \hfill
+    {\Large DOMENICO URSINO}\\
+    \raggedright{\Large SIMONE MURAZZO}\\
+    {\Large ANDREA SCALZI}
+    \hfill {\Large Dottorando:}\\
+    \raggedright{{\Large MAICOL LANNI}}
+    \hfill {\Large BURATTI CHRISTOPHER}\\
+
+    \paragraph{}
+    \centering{
+      \includegraphics[width=2cm]{images/dii_new.png}\\[0.3cm]
+      \large Dipartimento di Ingegneria dell'Informazione\\[0.3cm]
+    }
+  \end{center}
+\end{titlepage}
+
+\pagenumbering{arabic}
+\tableofcontents
+\newpage
+\pagestyle{plain}
+
+
+% ==================================================================
+\chapter{Introduzione}
+% ==================================================================
+
+L'obiettivo di questo progetto è l'applicazione a un dataset reale di tweet (sul cambiamento climatico) l'insieme delle tecniche di \emph{Natural Language Processing} (NLP) viste nel corso,
+ dal dataset grezzo fino ai modelli di classificazione. I tweet sono un banco di prova esigente; testi brevi, scritti in modo informale, pieni di hashtag, menzioni, link, emoji e ironia, e in parte danneggiati da errori di codifica.
+
+Il dataset viene trattato lungo tutta la catena del NLP: pulizia e riparazione del testo, riconoscimento della lingua, tokenizzazione e normalizzazione, analisi del linguaggio dei social network 
+(hashtag e account più ritwittati), rappresentazione delle parole con vettori (\emph{word embedding}) e, infine, classificazione del testo. 
+
+\paragraph{}Come compito di classificazione si sceglie di riconoscere automaticamente la \emph{posizione} espressa da ciascun tweet,
+sostiene che il cambiamento climatico è reale e causato dall'uomo\textbf{(Pro)}, lo nega\textbf{(Anti)}, riporta una notizia\textbf{(News)} oppure non prende posizione\textbf{(Neutral)}.
+Il lavoro segue le fasi viste nel corso~\cite{corso}:
+\begin{enumerate}
+  \item \textbf{scelta e verifica del dataset} (capitolo~\ref{cap:dataset});
+  \item \textbf{pre-processing}: riparazione della codifica, gestione dei retweet e dei duplicati, eliminazione dei tweet non in inglese (capitolo~\ref{cap:preprocessing});
+  \item una breve \textbf{analisi descrittiva}: evoluzione nel tempo, account più ritwittati, hashtag (capitolo~\ref{cap:descrittiva});
+  \item la \textbf{normalizzazione} del testo per i modelli (capitolo~\ref{cap:normalizzazione});
+  \item due \textbf{modelli di classificazione}: fastText come modello di riferimento e Word2Vec + rete neurale BiLSTM come modello principale (capitolo~\ref{cap:modelli});
+  \item il \textbf{confronto} tra i due modelli e l'analisi degli errori (capitolo~\ref{cap:confronto}).
+\end{enumerate}
+
+Tutto il codice è scritto in Python ed è organizzato in sei notebook: \texttt{preprocessing}, \texttt{analisi\_descrittiva}, \texttt{normalizzazione}, \texttt{modello\_fasttext}, \texttt{modello\_word2vec\_lstm} e \texttt{confronto}.
+
+% ==================================================================
+\chapter{Il dataset}
+\label{cap:dataset}
+% ==================================================================
+
+\section{Scelta del dataset}
+
+Il dataset utilizzato è il \emph{Twitter Climate Change Sentiment Dataset} di Edward Qian (2019), pubblicato su Kaggle (\texttt{edqian/twitter-climate-change-sentiment-dataset})~\cite{qian2019}. È stato scelto per tre motivi:
+\begin{itemize}
+  \item contiene \textbf{tweet reali}, con tutto ciò che caratterizza il linguaggio dei social network (hashtag, menzioni, link, emoji, ironia);
+  \item le etichette sono state assegnate \textbf{manualmente}, e non da un altro modello;
+  \item il tema è un dibattito polarizzato, in cui la stessa parola (per esempio \emph{hoax}, ``bufala'') può essere usata da entrambe le parti.
+\end{itemize}
+
+Si è scelto di partire dal file grezzo di Kaggle e di fare un pre-processing proprio.
+
+\section{Struttura}
+
+Il file \texttt{twitter\_sentiment\_data.csv} contiene \textbf{43\,943 righe} e tre colonne: \texttt{sentiment} (l'etichetta), \texttt{message} (il testo) e \texttt{tweetid} (l'identificativo del tweet). Non ci sono valori mancanti né identificativi duplicati.
+
+\begin{table}[H]
+\centering
+\caption{Le quattro classi del dataset grezzo.}
+\label{tab:classi}
+\begin{tabularx}{\textwidth}{c l Y r r}
+\toprule
+Valore & Classe & Significato & Tweet & \% \\
+\midrule
+1 & pro & sostiene che il cambiamento climatico è reale e causato dall'uomo & 22\,962 & 52,3 \\
+2 & news & riporta una notizia sul cambiamento climatico & 9\,276 & 21,1 \\
+0 & neutral & non sostiene né nega il cambiamento climatico & 7\,715 & 17,6 \\
+-1 & anti & nega il cambiamento climatico di origine umana & 3\,990 & 9,1 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le classi sono \textbf{sbilanciate}: i tweet \textbf{\emph{pro} sono più della metà}, gli \textbf{\emph{anti} meno di uno su dieci}. Questo aspetto condiziona la scelta della metrica di valutazione (sezione~\ref{sec:regole}).
+
+\section{Ricostruzione della data}
+
+Il dataset non ha una colonna con la data, ma gli identificativi di Twitter (formato \emph{Snowflake}) contengono l'istante di creazione~\cite{king2010snowflake}: i bit oltre il 22° rappresentano i millisecondi trascorsi dall'epoca di Twitter (4 novembre 2010).
+
+\begin{lstlisting}[language=Python]
+TWITTER_EPOCH_MS = 1288834974657
+df['date'] = pd.to_datetime((df.tweetid // 2**22) + TWITTER_EPOCH_MS, unit='ms')
+\end{lstlisting}
+
+Si ottiene un periodo dal \textbf{27/04/2015 al 22/02/2018}, che coincide con quello dichiarato dall'autore del dataset(è la conferma che il calcolo è corretto).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{tweet_per_mese.png}
+\caption{Numero di tweet per mese nel file grezzo.}
+\label{fig:tweet_mese}
+\end{figure}
+
+La figura~\ref{fig:tweet_mese} mostra tre picchi. Le loro cause sono state verificate direttamente nel testo dei tweet:
+\begin{itemize}
+  \item \textbf{novembre 2016} (7\,799 tweet): soprattutto l'elezione di Donald Trump (8 novembre). Nel mese la parola ``trump'' compare in 1\,794 tweet, ``cop22'' in 163: la COP22 di Marrakech si svolge nelle stesse settimane ma pesa poco;
+  \item \textbf{marzo 2017} (4\,484 tweet): il picco è il 10 marzo (597 tweet), dopo che il nuovo direttore dell'EPA, Scott Pruitt, aveva dichiarato che la CO$_2$ non è un fattore principale del riscaldamento~\cite{npr2017pruitt} (``pruitt'' compare 367 volte, ``executive order'' 61 volte);
+  \item \textbf{gennaio 2018} (5\,653 tweet): non è legato al Forum di Davos (23--26 gennaio, solo 82 menzioni). Il numero di tweet passa bruscamente da 47 il 15 gennaio a 732 il 16, senza un argomento dominante: è probabile un cambiamento nella raccolta dei dati.
+\end{itemize}
+
+\textbf{Limite}: Il numero di tweet per mese dipende quindi in parte dalla raccolta, e non misura con precisione quanto si parlasse del clima su Twitter. Per questo, nell'analisi descrittiva,
+ i mesi vengono confrontati soprattutto in base alla \emph{composizione} delle classi (la percentuale di tweet \emph{pro}, \emph{anti}, \emph{news} e \emph{neutral}), che non dipende dal numero di tweet raccolti.
+
+% ==================================================================
+\chapter{Pre-processing}
+\label{cap:preprocessing}
+% ==================================================================
+
+Obiettivo del pre-processing sarebbe quello di passare dal file grezzo a un dataset di tweet \textbf{unici, in inglese e con un'etichetta univoca}. In questa fase il testo resta il più possibile vicino all'originale.
+
+\paragraph{La normalizzazione per i modelli}è descritta nel capitolo~\ref{cap:normalizzazione}.
+
+\section{Riparazione della codifica}
+
+Una parte dei tweet è stata salvata con una codifica errata, il testo UTF-8 è stato riletto come Windows-1252. 
+
+
+Per esempio il carattere ``\ldots'' è diventato \texttt{Ã¢â‚¬Â¦}, l'apostrofo curvo \texttt{â€™}, e ogni emoji una sequenza di quattro caratteri senza senso. In totale \textbf{8\,851 tweet} contengono caratteri rotti.
+
+La riparazione avviene in più passi:
+\begin{enumerate}
+  \item \texttt{\$q\$}, usato nel file al posto dell'apostrofo, viene sostituito con \textbf{\texttt{'}};
+  \item la libreria \texttt{ftfy}~\cite{speer2019ftfy} ripara la doppia codifica;
+  \item \texttt{html.unescape} converte le entità HTML rimaste (\texttt{\&amp;} $\rightarrow$ \texttt{\&}, presente in 2\,168 tweet): la rimozione del \emph{markup};
+  \item le emoji che \texttt{ftfy} non riesce a riparare vengono ricostruite a mano: ogni carattere viene riconvertito nel suo byte originale, compresi i cinque byte che non esistono in Windows-1252 e che nel file sono diventati caratteri ``privati'', e la sequenza viene riletta in UTF-8.
+\end{enumerate}
+
+Risultato: \textbf{da 8\,851 a 2 tweet con caratteri rotti}. I due rimasti sono irreparabili, perché troncati a metà di un carattere. Per esempio la sequenza illeggibile che seguiva \emph{``Leonardo DiCaprio's documentary on climate change slays!''} torna a essere una serie di emoji (tre volti innamorati, un globo e un cuore).
+
+\section{Retweet}
+
+Il \textbf{56,4\,\%} dei tweet (24\,804) è un retweet, nella forma \texttt{RT @utente: testo}. È importante notare che \texttt{@utente} è l'\emph{autore originale} del tweet ritwittato: chi ritwitta non compare nel dataset. L'autore originale viene conservato nella colonna \texttt{rt\_source} (utile per l'analisi descrittiva), poi il prefisso viene tolto dal testo.
+
+I retweet troppo lunghi sono troncati da Twitter con ``\ldots'', a volte a metà di un link (\texttt{htt\ldots}), \textbf{il link troncato e il carattere ``\ldots'' vengono eliminati}.
+
+\section{Duplicati ed etichetta di maggioranza}
+
+Gli identificativi sono tutti diversi, ma lo stesso testo compare molte volte: quando 500 persone ritwittano lo stesso messaggio, il dataset contiene 500 righe con lo stesso testo. Il tweet più ripetuto (un retweet di @StephenSchlegel) compare \textbf{510 volte}.
+
+Per riconoscere le copie si costruisce una \textbf{chiave}, il testo senza il prefisso RT, senza link, in minuscolo e con gli spazi normalizzati. Due righe con la stessa chiave sono lo stesso messaggio.
+
+\begin{table}[H]
+\centering
+\caption{Esempio di costruzione della chiave: tre righe diverse, una sola chiave.}
+\label{tab:chiave}
+\begin{tabularx}{\textwidth}{Y}
+\toprule
+\textbf{Testo} \\
+\midrule
+\texttt{Gov. Jerry Brown warns Trump that California won't back down on climate change https://t.co/LRJUROK7hh} \\
+\texttt{RT @\ldots: Gov. Jerry Brown warns Trump that California won't back down on climate change https://t.co/AbCd123} \\
+\texttt{gov. Jerry Brown warns Trump that California won't back down on climate change} \\
+\midrule
+\textbf{Chiave comune} \\
+\midrule
+\texttt{gov. jerry brown warns trump that california won't back down on climate change} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In questo esempio il tweet originale, i suoi 24 retweet e le versioni condivise con link diversi (28 righe in tutto) vengono riuniti in \textbf{una sola riga}. Il messaggio non viene quindi perso. Viene conservato una volta sola, e la colonna \texttt{n\_copie = 28} ricorda quante volte è circolato.
+
+\paragraph{Quale etichetta assegnare al gruppo?} Di solito tutte le copie di un messaggio hanno la stessa etichetta, e il problema non si pone. A volte, però, gli annotatori hanno etichettato in modo diverso le copie dello stesso messaggio. In questo caso si applica una regola semplice.
+\begin{itemize}
+  \item Se un'etichetta compare più spesso delle altre, il gruppo riceve quell'etichetta (\textbf{etichetta di maggioranza}).
+  \item Se due etichette compaiono lo stesso numero di volte (\textbf{parità}), non è possibile decidere e il messaggio viene eliminato.
+\end{itemize}
+
+Ecco due esempi.
+\begin{itemize}
+  \item La citazione di Trump \emph{``The concept of global warming was created by and for the Chinese\ldots''} compare 83 volte, con 81 copie etichettate \emph{pro} e 2 \emph{anti}. Il gruppo diventa quindi \emph{pro}, perché chi la ritwitta lo fa per prenderla in giro.
+  \item \emph{``The seven megatrends that could beat global warming''} compare 6 volte, con 3 copie \emph{pro} e 3 \emph{news}. C'è parità, quindi il messaggio viene eliminato.
+\end{itemize}
+
+\paragraph{Quanti casi?} Su 38\,511 messaggi diversi, solo \textbf{102} hanno copie con etichette diverse (in tutto 422 righe del file originale). Per 49 di essi un'etichetta prevale, mentre per gli altri \textbf{53} c'è parità e vengono eliminati (116 righe del file originale). Per ogni gruppo si conserva infine il tweet più vecchio.
+\paragraph{Perché eliminare i duplicati è indispensabile.} Questa operazione, chiamata \emph{deduplicazione}, consiste nel conservare una sola copia di ogni messaggio. Senza di essa, le copie di uno stesso tweet verrebbero distribuite a caso tra i dati di addestramento e quelli di test.
+
+Per misurare questo effetto, lo stesso modello fastText è stato addestrato due volte, sul file con i duplicati e sul file senza duplicati (tabella~\ref{tab:leakage}). Con i duplicati, il 13,5\,\% dei tweet di test era già stato visto durante l'addestramento, e il punteggio risultava gonfiato di circa 3 punti.
+\begin{table}[H]
+\centering
+\caption{Effetto dei duplicati sul punteggio di fastText (normalizzazione semplificata).}
+\label{tab:leakage}
+\begin{tabular}{l c c c}
+\toprule
+ & F1 macro & Accuracy & Tweet di test già visti \\
+\midrule
+Senza eliminare i duplicati & 0,668 & 0,732 & 13,5\,\% \\
+Eliminando i duplicati & 0,639 & 0,691 & 0\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Limite residuo}: restano alcuni quasi-duplicati in cui una versione contiene una menzione e l'altra no (per esempio \emph{``@algore's chart''} e \emph{``algore's chart''}). L'effetto è trascurabile.
+
+\section{Tweet non in inglese}
+
+Il dataset contiene alcuni tweet in altre lingue. Il riconoscimento della lingua è esso stesso un'applicazione del NLP, si tratta di una classificazione di testo in cui le classi sono le lingue. Sono stati usati due rilevatori indipendenti:
+\begin{itemize}
+  \item \textbf{fastText} con il modello pre-addestrato \texttt{lid.176}, un classificatore fastText addestrato da Facebook su 176 lingue~\cite{joulin2017bag,joulin2016fasttextzip,fasttextlid};
+  \item \textbf{langid}~\cite{lui2012langid}, con probabilità normalizzate.
+\end{itemize}
+
+Prima della rilevazione si tolgono link, menzioni, simboli ed emoji, che confondono i rilevatori sui testi brevi. Un tweet viene eliminato \textbf{solo se fastText lo dà come non inglese con probabilità $\geq 0{,}8$ e langid concorda}. Un solo rilevatore non basta; fastText, da solo, avrebbe eliminato tweet chiaramente inglesi come \emph{``Hillary understands climate change is real\ldots''} (classificato spagnolo con probabilità 0,866) o \emph{``As the rest of the world mobilizes to save the planet, Trump calls climate change a hoax\ldots''} (spagnolo, 0,988); langid li ha riconosciuti come inglesi.
+
+fastText ha segnalato 363 tweet non inglesi, langid 854; i due sono d'accordo su \textbf{138 tweet}, che vengono eliminati.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{lingue_eliminate.png}
+\caption{Tweet eliminati per lingua secondo fastText.}
+\label{fig:lingue}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Alcuni tweet eliminati, con la lingua indicata dai due rilevatori.}
+\label{tab:lingue}
+\begin{tabularx}{\textwidth}{Y c c c}
+\toprule
+Testo & fastText & Prob. & langid \\
+\midrule
+Ma come. Le banche sono il demonio, su cui concordo, ma la CHIESA ci mangia sopra a quattro palmenti\ldots & it & 0,999 & it \\
+La NASA conspirando contra @RedRana1, deplano también son 'izquierdistas'! & es & 0,999 & es \\
+Ang init-init ng panahon, tas ang lamig-lamig ng relasyon n'yo. Grabe na talaga naidudulot ng climate change ano? & tl & 0,975 & tl \\
+@skeptikaa Egon ist so'n richtiges Weichei. global warming ;) & de & 0,997 & de \\
+J'aime une vidéo @YouTube : 'LOUISIANA FLOODING BLAMED ON GLOBAL WARMING!' & fr & 0,999 & fr \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Il metodo riconosce anche scritture non latine (giapponese, thailandese, arabo, greco). Resta un errore residuo: \emph{``@MCowww climate change sus''} (inglese colloquiale) è stato classificato come spagnolo ed eliminato: su un testo di quattro parole anche due rilevatori possono sbagliare.
+
+\section{Bilancio}
+
+\begin{table}[H]
+\centering
+\caption{Dal file grezzo al dataset pulito.}
+\label{tab:bilancio}
+\begin{tabular}{l r r}
+\toprule
+Passo & Righe rimosse & Righe rimanenti \\
+\midrule
+File grezzo & & 43\,943 \\
+Tweet vuoti dopo la pulizia (solo un link) & 1 & 43\,942 \\
+Copie duplicate & 5\,431 & 38\,511 \\
+Testi eliminati per parità di etichette & 53 & 38\,458 \\
+Tweet non in inglese & 138 & 38\,320 \\
+\midrule
+\textbf{Dataset pulito} & & \textbf{38\,320} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La distribuzione delle classi cambia appena: \emph{pro} 51,2\,\%, \emph{news} 20,1\,\%, \emph{neutral} 18,9\,\%, \emph{anti} 9,8\,\%. La pulizia non ha quindi deformato il dataset.
+
+% ==================================================================
+\chapter{Analisi descrittiva}
+\label{cap:descrittiva}
+% ==================================================================
+
+\section{Evoluzione nel tempo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{classi_per_mese.png}
+\caption{Tweet unici per mese (in alto) e quota di ciascuna classe per mese (in basso).}
+\label{fig:classi_mese}
+\end{figure}
+
+La composizione delle classi cambia con l'attualità (figura~\ref{fig:classi_mese}). A novembre 2016, mese dell'elezione di Trump, i tweet \emph{pro} salgono al 58\,\% e gli \emph{anti} scendono al 6\,\% (contro il 42\,\% e il 12\,\% di giugno 2016), il dibattito è dominato dalla reazione all'elezione. A marzo 2017 sale la quota di \emph{news} (29\,\%), con la copertura delle dichiarazioni di Pruitt.
+
+\section{Account più ritwittati}
+
+Per ogni account ritwittato si somma il numero di copie dei suoi messaggi (colonna \texttt{n\_copie}).
+
+\begin{table}[H]
+\centering
+\caption{Account più ritwittati e loro classe prevalente.}
+\label{tab:account}
+\begin{tabular}{l r r l r}
+\toprule
+Account & Copie & Tweet diversi & Classe prevalente & \% \\
+\midrule
+StephenSchlegel & 510 & 1 & pro & 100 \\
+SenSanders & 422 & 79 & pro & 100 \\
+BernieSanders & 230 & 49 & pro & 100 \\
+thehill & 215 & 118 & news & 97 \\
+CNN & 189 & 82 & news & 88 \\
+NatGeoChannel & 163 & 14 & pro & 79 \\
+ClimateCentral & 146 & 116 & pro & 62 \\
+nytimes & 139 & 99 & news & 72 \\
+SteveSGoddard & 123 & 119 & anti & 96 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+I tweet più diffusi non vengono da scienziati, ma da politici (Sanders) e da anonimi diventati virali (StephenSchlegel: 510 copie per un solo tweet). I media (The Hill, CNN, New York Times) producono i tweet \emph{news}. Tra gli \emph{anti}, il secondo account più ritwittato è \textbf{@realDonaldTrump} (86 copie). Gli account \emph{neutral} più ritwittati sono profili \textbf{umoristici o di videogiocatori}, la classe raccoglie soprattutto tweet che citano il clima di passaggio.
+
+\section{Hashtag}
+
+Solo il 20\,\% dei tweet contiene almeno un hashtag.
+
+\begin{table}[H]
+\centering
+\caption{I dieci hashtag più frequenti per classe.}
+\label{tab:hashtag}
+\begin{tabular}{c l l l l}
+\toprule
+ & pro & news & neutral & anti \\
+\midrule
+1 & \#climate & \#climate & \#climate & \#tcot \\
+2 & \#climatechange & \#climatechange & \#climatechange & \#maga \\
+3 & \#actonclimate & \#news & \#globalwarming & \#climate \\
+4 & \#parisagreement & \#environment & \#debatenight & \#climatechange \\
+5 & \#cop22 & \#trump & \#trump & \#pjnet \\
+6 & \#globalwarming & \#science & \#auspol & \#globalwarming \\
+7 & \#cop21 & \#globalwarming & \#cop21 & \#trump \\
+8 & \#auspol & \#cop22 & \#cop22 & \#fakenews \\
+9 & \#trump & \#p2 & \#science & \#wakeupamerica \\
+10 & \#environment & \#cop21 & \#maga & \#p2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le prime tre classi condividono gli stessi hashtag generici. Gli \emph{anti} si distinguono nettamente, 6 dei loro 10 hashtag sono politici (\#tcot, ``Top Conservatives on Twitter'', \#maga, \#pjnet, \#trump, \#fakenews, \#wakeupamerica), e \#climate arriva solo terzo. Insieme agli account più ritwittati, questo suggerisce che \textbf{per i climatoscettici il clima è soprattutto una questione di identità politica}.
+
+% ==================================================================
+\chapter{Normalizzazione del testo}
+\label{cap:normalizzazione}
+% ==================================================================
+
+La normalizzazione prepara il testo per i modelli, \textbf{lo stesso concetto deve essere scritto sempre nello stesso modo}.
+
+\section{Tokenizzazione}
+
+Un tokenizer classico non è adatto ai tweet. Il confronto su un tweet reale (tabella~\ref{tab:tokenizer}) mostra che spezza menzioni, hashtag, contrazioni e link, mentre il \texttt{TweetTokenizer} di NLTK~\cite{bird2009nltk} li conserva interi.
+
+\begin{table}[H]
+\centering
+\caption{Tokenizer classico e TweetTokenizer sullo stesso tweet: \texttt{RT @SenSanders: We can't wait. \#ActOnClimate now!!! https://t.co/abc}}
+\label{tab:tokenizer}
+\begin{tabularx}{\textwidth}{l Y}
+\toprule
+Classico & \texttt{'RT', '@', 'SenSanders', ':', 'We', 'can', "'", 't', 'wait', '.', '\#', 'ActOnClimate', 'now', '!!!', 'https', '://', 't', '.', 'co', '/', 'abc'} \\
+\midrule
+TweetTokenizer & \texttt{'RT', '@SenSanders', ':', 'We', "can't", 'wait', '.', '\#ActOnClimate', 'now', '!', '!', '!', 'https://t.co/abc'} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Passi della normalizzazione}
+
+\begin{enumerate}
+  \item i \textbf{link} sono sostituiti dalla parola \texttt{url}, il link in sé non ha significato, ma la sua presenza sì (l'83\,\% dei tweet \emph{news} contiene un link);
+  \item le \textbf{menzioni} sono sostituite da \texttt{user};
+  \item negli \textbf{hashtag} si toglie il \texttt{\#} e si conserva la parola (\texttt{\#ActOnClimate} $\rightarrow$ \texttt{actonclimate});
+  \item le \textbf{emoji} sono convertite in parole con la libreria \texttt{demoji}~\cite{demoji} (per esempio il volto che piange dal ridere diventa \texttt{face with tears of joy});
+  \item tutto il testo passa in \textbf{minuscolo};
+  \item le \textbf{contrazioni} sono sciolte (\texttt{don't} $\rightarrow$ \texttt{do not}), con regole che si applicano solo alla fine di una parola, una prima versione troppo semplice trasformava la citazione \texttt{'Dad} in \texttt{would ad};
+  \item il testo è diviso in token con il \texttt{TweetTokenizer}, che riduce anche le lettere ripetute (\texttt{sooooo} $\rightarrow$ \texttt{sooo}).
+\end{enumerate}
+
+Esempio: \emph{``We need our leaders to speak out on climate change, not stay silent - The Guardian http://t.co/\ldots''} diventa :
+
+
+\paragraph{\texttt{we need our leaders to speak out on climate change , not stay silent - the guardian url}.}
+
+\section{Due scelte motivate}
+
+\paragraph{Nessuna correzione ortografica.} La correzione ortografica di TextBlob~\cite{loria2018textblob}, provata su tweet reali, rovina parole corrette (tabella~\ref{tab:spelling}) e richiederebbe circa 2 ore e 45 minuti su tutto il dataset. Non è stata applicata.
+
+\begin{table}[H]
+\centering
+\caption{La correzione ortografica di TextBlob su tre tweet del dataset.}
+\label{tab:spelling}
+\begin{tabularx}{\textwidth}{Y Y}
+\toprule
+Originale & Dopo la correzione \\
+\midrule
+global warming may be \textbf{escalating} so fast\ldots & global warming may be \textbf{excavating} so fast\ldots \\
+From the South: \textbf{How} planning can help adapt\ldots & From the South: \textbf{Now} planning can help adapt\ldots \\
+Endangered West Coast \textbf{oysters} could thrive\ldots & Endangered West Coast \textbf{mystery} could thrive\ldots \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Nessuna rimozione delle stop word.} Le \emph{stop word} sono le parole molto frequenti che servono a costruire la frase ma che, da sole, hanno poco significato, come \textbf{\emph{the}, \emph{a}, \emph{is}, \emph{of} o \emph{and}}. In molti progetti di NLP vengono eliminate prima di addestrare un modello, perché compaiono in quasi tutti i testi e non aiutano a distinguere le classi. Le liste standard di stop word, come quella di NLTK, \textbf{contengono però anche le negazioni \emph{not}, \emph{no} e \emph{don't}}. Eliminandole, la frase \emph{``I don't believe in climate change''} diventerebbe \emph{``believe climate change''}, cioè il contrario di ciò che il tweet afferma. Le negazioni sono inoltre frequenti proprio nelle classi che ci interessano, perché compaiono nel 26\,\% dei tweet \emph{anti} e nel 22\,\% dei \emph{pro}, contro l'8\,\% dei \emph{news}. Per questo le stop word sono state conservate.
+\section{Risultato}
+
+Il vocabolario passa da \textbf{91\,765 a 31\,105 parole diverse}: \texttt{Climate}, \texttt{climate}, \texttt{\#climate} e \texttt{climate,} non contano più come quattro parole diverse. Ogni tweet contiene in media 18,4 token, e nessun tweet è vuoto.
+
+% ==================================================================
+\chapter{Modelli di classificazione}
+\label{cap:modelli}
+% ==================================================================
+
+\section{Regole comuni}
+\label{sec:regole}
+
+\paragraph{Addestramento, validazione e test.} I tweet sono divisi in due parti, l'80\,\% per l'addestramento (30\,656 tweet) e il 20\,\% per il test (7\,664 tweet). La divisione è \emph{stratificata}, cioè le due parti contengono le stesse proporzioni di \emph{pro}, \emph{news}, \emph{neutral} e \emph{anti}. È fatta a caso con la libreria scikit-learn~\cite{pedregosa2011sklearn}, ma con un'estrazione fissata (\texttt{random\_state=42}), in modo da ottenere sempre la stessa divisione. Viene poi salvata in un file, così i due modelli sono valutati esattamente sugli stessi tweet di test, che nessuno dei due vede prima della valutazione finale.
+
+Per la rete neurale, inoltre, il \textbf{10\,\% dei tweet di addestramento (3\,066 tweet) è tenuto da parte come insieme di \emph{validazione}}. La rete non li usa per imparare, ma li utilizza dopo ogni epoca per controllare l'apprendimento e decidere quando fermarsi (sezione~\ref{sec:addestramento}). \textbf{fastText invece non ha un insieme di validazione, perché i suoi parametri sono fissati in anticipo e viene addestrato su tutti i 30\,656 tweet}.
+
+\paragraph{Classi sbilanciate.} Con solo il 10\,\% di tweet \emph{anti}, un modello potrebbe ignorarli e ottenere comunque un buon punteggio globale. Si dà quindi più peso agli errori sulle classi piccole. 
+
+Non si usa SMOTE~\cite{chawla2002smote}, \textbf{questa tecnica crea esempi artificiali ``mescolando'' due esempi reali vicini}, il che ha senso per dati numerici ma non per il testo, dove la media di due tweet non corrisponde a nessun tweet reale.
+
+\paragraph{La metrica: F1 macro.} Un modello che rispondesse sempre \emph{pro} avrebbe il 51\,\% di accuracy pur essendo inutile. L'F1 macro calcola un punteggio per ogni classe e ne fa la media: lo stesso modello otterrebbe circa 0,17. Per ogni modello si riportano anche l'accuracy, i risultati per classe e la matrice di confusione.
+
+\section{Modello di riferimento: fastText}
+
+fastText~\cite{joulin2017bag,bojanowski2017enriching} è una libreria che gestisce gli embedding e permette di addestrare e testare il modello senza estrarre le feature separatamente, riceve direttamente i testi con la loro etichetta (\texttt{\_\_label\_\_anti climate change is a hoax url}), \textbf{impara i vettori delle parole e il classificatore in un solo passo}. Per decidere fa la media dei vettori delle parole del tweet.
+
+Parametri: 25 epoche, \texttt{lr=0.5}, vettori di dimensione 100 e \texttt{wordNgrams=2}, cioè fastText considera anche le \textbf{coppie di parole vicine} (\emph{``not believe''}, \emph{``climate hoax''}). Con le sole parole singole l'F1 macro scendeva da 0,65 a 0,60.
+
+fastText \textbf{non accetta pesi per classe}, lo stesso effetto si ottiene \textbf{ripetendo i tweet delle classi piccole} nel file di addestramento (\emph{pro} $\times 1$, \emph{news} e \emph{neutral} $\times 3$, \emph{anti} $\times 5$). A differenza di SMOTE si ripetono tweet reali, e solo nei dati di addestramento.
+
+\begin{table}[H]
+\centering
+\caption{fastText: risultati sul test.}
+\label{tab:fasttext}
+\begin{tabular}{l c c c r}
+\toprule
+Classe & Precision & Recall & F1 & Tweet \\
+\midrule
+pro & 0,743 & 0,833 & 0,785 & 3\,924 \\
+news & 0,757 & 0,738 & 0,747 & 1\,542 \\
+neutral & 0,563 & 0,447 & 0,499 & 1\,446 \\
+anti & 0,594 & 0,483 & 0,533 & 752 \\
+\midrule
+\textbf{F1 macro / accuracy} & & & \textbf{0,641} & \textbf{0,707} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{cm_fasttext.png}
+\caption{fastText: matrice di confusione sul test.}
+\label{fig:cm_fasttext}
+\end{figure}
+
+fastText riconosce bene i tweet \emph{pro} e \emph{news}, ma fatica sui \emph{neutral} e sugli \emph{anti}, che confonde soprattutto con \emph{pro} (figura~\ref{fig:cm_fasttext}).
+
+\section{Modello principale: Word2Vec + BiLSTM}
+
+\subsection{Word2Vec}
+
+Una rete neurale capisce solo numeri, ogni parola va trasformata in una lista di numeri, un \emph{vettore}. Il modo ingenuo è numerare le parole (\emph{hoax} = 1, \emph{scam} = 2, \emph{science} = 3), ma questi numeri non dicono nulla del significato, niente indica che \emph{hoax} e \emph{scam} vogliono dire quasi la stessa cosa.
+
+Word2Vec~\cite{mikolov2013efficient,mikolov2013distributed} risolve il problema. Legge tutti i tweet e osserva quali parole compaiono negli stessi contesti, \emph{hoax} e \emph{scam} sono spesso circondate dalle stesse parole (\emph{``climate change is a \ldots''}), quindi ricevono vettori vicini. È il principio visto nel corso: \textbf{una parola si definisce attraverso le parole che la circondano}~\cite{firth1957}. Il risultato è un dizionario in cui ogni parola ha 100 numeri che ne riassumono il significato.
+
+Word2Vec è stato addestrato \textbf{solo sui tweet di addestramento} (\texttt{vector\_size=100}, \texttt{window=5}, \texttt{min\_count=2}, variante \emph{skip-gram}, libreria gensim~\cite{rehurek2010gensim}). Le parole più vicine ad alcuni termini mostrano ciò che ha imparato:
+
+\begin{table}[H]
+\centering
+\caption{Parole più vicine secondo il Word2Vec addestrato sui nostri tweet.}
+\label{tab:vicini}
+\begin{tabularx}{\textwidth}{l Y}
+\toprule
+Parola & Parole più vicine \\
+\midrule
+hoax & chinese, myth, invented, plot, perpetrated, created \\
+trump & obama, donald, trump's, obama's, donaldtrump, president \\
+scientists & experts, researchers, 97, zika, critics, accurate \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Senza che nessuno glielo dicesse, Word2Vec ha imparato che \emph{hoax} si usa come \emph{myth} e \emph{plot}, ha ritrovato la citazione di Trump sul riscaldamento ``creato dai cinesi'' (\emph{chinese}, \emph{invented}, \emph{created}), e associa \emph{scientists} a \emph{experts} e \emph{researchers}.
+
+\subsection{Perché leggere le parole in ordine}
+
+fastText fa la media dei vettori delle parole: l'ordine si perde quasi del tutto. Eppure, cambiando l'ordine delle stesse parole, il senso può invertirsi:
+\begin{itemize}
+  \item \emph{``I don't think climate change is a hoax''}: chi scrive crede al cambiamento climatico (\emph{pro});
+  \item \emph{``I think climate change is a hoax, don't you?''}: chi scrive non ci crede (\emph{anti}).
+\end{itemize}
+Una rete LSTM~\cite{hochreiter1997lstm} legge le parole una dopo l'altra, ricordando ciò che ha già letto, e può quindi vedere la differenza.
+
+\subsection{Architettura}
+
+La rete è implementata con Keras e TensorFlow~\cite{chollet2015keras,abadi2016tensorflow} :
+\begin{enumerate}
+  \item \textbf{Embedding}: sostituisce ogni parola con il suo vettore Word2Vec. I vettori possono essere \emph{affinati} durante l'addestramento (\texttt{trainable=True}), tenendoli fissi, l'F1 macro scendeva a 0,56, perché i vettori imparati su soli 30\,000 tweet sono troppo approssimativi per essere usati così come sono;
+  \item \textbf{Bidirectional LSTM}~\cite{schuster1997bidirectional} (100 unità, \emph{dropout} 0,3): legge il tweet da sinistra a destra e da destra a sinistra; il dropout spegne a caso il 30\,\% delle connessioni per evitare che la rete impari a memoria;
+  \item \textbf{Conv1D} (100 filtri, finestra 5): individua gruppi di cinque parole consecutive che hanno senso insieme;
+  \item \textbf{GlobalMaxPooling}, \textbf{Dense(16)} e \textbf{Dense(4, softmax)}: la decisione, con una probabilità per ciascuna delle quattro classi.
+\end{enumerate}
+
+Ogni tweet diventa una sequenza di numeri. Poiché la rete richiede \textbf{sequenze tutte della stessa lunghezza}, i tweet vengono portati a 40 parole, completando con degli zeri quelli più corti e tagliando quelli più lunghi. Il taglio riguarda pochissimi casi, perché il 99\,\% dei tweet ha al massimo 30 parole e solo 32 tweet su 38\,320 superano le 40.
+
+La rete contiene circa 2,9 milioni di \emph{parametri}, cioè i valori numerici che vengono regolati durante l'addestramento.
+
+Per compensare lo sbilanciamento delle classi, gli errori non hanno tutti lo stesso peso. Un errore su un tweet \emph{anti} vale 2,55, uno su un tweet \emph{neutral} 1,33, uno su un tweet \emph{news} 1,24 e uno su un tweet \emph{pro} solo 0,49. Un errore sugli \emph{anti}, la classe più rara, conta quindi circa cinque volte più di un errore sui \emph{pro}.
+
+La rete impara a piccoli passi. Esamina 256 tweet alla volta, misura i propri errori e corregge leggermente i parametri prima di passare ai 256 successivi. Il metodo che stabilisce di quanto correggere ogni parametro è Adam~\cite{kingma2015adam}, l'ottimizzatore più usato per questo tipo di reti.
+\subsection{Addestramento}
+\label{sec:addestramento}
+
+Un'\textbf{epoca} è un passaggio completo della rete su tutti i tweet di addestramento, come rileggere una volta tutto il manuale. Il 10\,\% dei tweet di addestramento è tenuto da parte come \emph{validazione}, per controllare l'apprendimento su tweet che la rete non usa per imparare.
+
+L'addestramento si ferma automaticamente (\emph{early stopping}) se l'errore sulla validazione non migliora per due epoche consecutive, e la rete torna allo stato migliore. È successo alla sesta epoca: la migliore era la quarta.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{curve_lstm.png}
+\caption{Accuracy ed errore (\emph{loss}) per epoca, su addestramento e validazione.}
+\label{fig:curve}
+\end{figure}
+
+La figura~\ref{fig:curve} mostra il fenomeno del \textbf{sovradattamento} (\emph{overfitting}), dalla quarta epoca la curva di addestramento continua a migliorare (accuracy fino a 0,78), mentre quella di validazione peggiora. La rete comincia a imparare a memoria i tweet di addestramento invece di imparare regole generali.
+
+\begin{table}[H]
+\centering
+\caption{Word2Vec + BiLSTM: risultati sul test.}
+\label{tab:lstm}
+\begin{tabular}{l c c c r}
+\toprule
+Classe & Precision & Recall & F1 & Tweet \\
+\midrule
+pro & 0,781 & 0,730 & 0,754 & 3\,924 \\
+news & 0,652 & 0,820 & 0,726 & 1\,542 \\
+neutral & 0,587 & 0,454 & 0,512 & 1\,446 \\
+anti & 0,492 & 0,616 & 0,547 & 752 \\
+\midrule
+\textbf{F1 macro / accuracy} & & & \textbf{0,635} & \textbf{0,684} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{cm_lstm.png}
+\caption{Word2Vec + BiLSTM: matrice di confusione sul test.}
+\label{fig:cm_lstm}
+\end{figure}
+
+% ==================================================================
+\chapter{Confronto tra i modelli}
+\label{cap:confronto}
+% ==================================================================
+
+\begin{table}[H]
+\centering
+\caption{Confronto dei due modelli sugli stessi 7\,664 tweet di test.}
+\label{tab:confronto}
+\begin{tabular}{l c c c c c c}
+\toprule
+Modello & F1 macro & Accuracy & F1 pro & F1 news & F1 neutral & F1 anti \\
+\midrule
+fastText & 0,641 & 0,707 & 0,785 & 0,747 & 0,499 & 0,533 \\
+Word2Vec + BiLSTM & 0,635 & 0,684 & 0,754 & 0,726 & 0,512 & 0,547 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{cm_confronto.png}
+\caption{Matrici di confusione normalizzate per riga: ogni riga indica come sono stati classificati i tweet di una classe reale.}
+\label{fig:cm_confronto}
+\end{figure}
+
+\section{Chi ha ragione e quando}
+
+\begin{table}[H]
+\centering
+\caption{Esito dei due modelli per classe reale.}
+\label{tab:esiti}
+\begin{tabular}{l r r r r r}
+\toprule
+Classe & Entrambi giusti & Solo fastText & Solo LSTM & Entrambi sbagliati & Totale \\
+\midrule
+pro & 2\,655 & 614 & 208 & 447 & 3\,924 \\
+news & 1\,067 & 71 & 197 & 207 & 1\,542 \\
+neutral & 462 & 185 & 194 & 605 & 1\,446 \\
+anti & 311 & 52 & 152 & 237 & 752 \\
+\midrule
+Totale & 4\,495 & 922 & 751 & 1\,496 & 7\,664 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{fastText prevale solo sui tweet \emph{pro}} (614 tweet riconosciuti solo da lui, contro 208). Ma poiché i \emph{pro} sono la metà dei tweet, questa sola classe gli basta per avere l'accuracy migliore (0,707 contro 0,684).
+  \item \textbf{fastText riconosce molto bene i \emph{pro} (83\,\%), ma solo il 48\,\% degli \emph{anti}}: quando è incerto risponde \emph{pro}.
+  \item \textbf{La rete LSTM è più equilibrata}: riconosce il 73\,\% dei \emph{pro}, l'82\,\% dei \emph{news}, il 45\,\% dei \emph{neutral} e il 62\,\% degli \emph{anti}, e prevale sulle altre tre classi.
+  \item I due modelli danno la stessa risposta solo nel \textbf{74\,\%} dei casi: con un punteggio globale quasi identico, non hanno imparato la stessa cosa.
+\end{itemize}
+
+\section{Analisi degli errori sui tweet \emph{anti}}
+
+\paragraph{La rete LSTM vince sull'ironia,} perché legge la frase intera:
+\begin{itemize}
+  \item \emph{``this year is snowing more in USA/canada/europe and sahara desert than other years, i can agree with trump that global warming is hoax xD''};
+  \item \emph{``So, apparently, Bart \ldots\ there's no irony \ldots\ not even a trace \ldots\ in hyping global warming''};
+  \item \emph{``The Russians did it - oh wait, is this when we blame global warming''}.
+\end{itemize}
+
+\paragraph{fastText vince sulle parole chiave politiche esplicite:}
+\begin{itemize}
+  \item \emph{``Patriots better get out in Florida and stop this liberal from getting elected! Man made climate change is a hoax!''};
+  \item \emph{``Taxing your vehicle registration will lower its emissions, all part of the \#TommunistManifesto''};
+  \item \emph{``A must read rebuttal to the global warming cabal.''}
+\end{itemize}
+
+\paragraph{Entrambi sbagliano quando serve conoscere il contesto:}
+\begin{itemize}
+  \item ironia affidata alle emoji: \emph{``Breaking:: global warming wackos figure out how to move the earths around the sun''} seguito da cinque emoji che ridono;
+  \item un argomento scientifico che richiede conoscenze esterne: \emph{``Evidently some of you have never seen that @algore's chart shows CO2 levels increase FOLLOWING global warming, rather than preceding it''};
+  \item un insulto a un politico, senza alcuna parola che riveli la posizione sul clima: \emph{``And to think this fool Tim Kaine could've been the next vice president. Blabbing about climate change.''};
+  \item risposte a un altro tweet di cui manca il testo originale.
+\end{itemize}
+
+Un caso istruttivo: la parola \emph{hoax} sembra tipicamente climatoscettica, ma compare in 787 tweet, di cui \textbf{434 \emph{pro}} e solo 172 \emph{anti}, i tweet \emph{pro} la usano citando Trump per prenderlo in giro (\emph{``Trump calls climate change a hoax''}). Per questo la rete LSTM classifica come \emph{pro} anche \emph{``\ldots focused on the climate change hoax''}.
+
+Complessivamente, il \textbf{19,5\,\%} dei tweet di test è sbagliato da entrambi i modelli, e la quota sale al \textbf{42\,\%} per la classe \emph{neutral}, intrinsecamente vaga.
+
+% ==================================================================
+\chapter{Conclusioni}
+% ==================================================================
+
+\begin{itemize}
+  \item Il \textbf{pre-processing} è stato decisivo: la riparazione della codifica ha recuperato 8\,849 tweet illeggibili, e l'eliminazione dei duplicati ha evitato un punteggio gonfiato di circa 3 punti (il 13,5\,\% del test sarebbe stato già visto in addestramento).
+  \item L'\textbf{analisi descrittiva} mostra che la composizione del dibattito segue l'attualità (elezione di Trump, dichiarazioni di Pruitt) e che, per i climatoscettici, il clima è soprattutto una questione di identità politica (\#tcot, \#maga, @realDonaldTrump).
+  \item I due modelli raggiungono un \textbf{F1 macro di circa 0,64}. fastText ottiene l'accuracy migliore grazie ai tweet \emph{pro}; la rete Word2Vec + BiLSTM è più equilibrata tra le classi e prevale su \emph{news}, \emph{neutral} e \emph{anti}, in particolare sui tweet ironici.
+  \item \textbf{Su questo dataset, leggere le parole in ordine non porta un guadagno netto} rispetto alla media delle parole e delle coppie di parole: \textbf{con 30\,000 tweet brevi la rete va rapidamente in sovradattamento}.
+\end{itemize}
+
+\section{Limiti}
+
+\begin{itemize}
+  \item Le etichette sono a volte ambigue, in 102 testi le copie dello stesso tweet avevano etichette diverse, e la classe \emph{neutral} è vaga per natura.
+  \item I tweet sono brevi e spesso privi di contesto (risposte, ironia, riferimenti a persone o fatti esterni).
+  \item Restano alcuni quasi-duplicati non riconosciuti dalla chiave (con e senza menzione).
+\end{itemize}
+
+\section{Sviluppi possibili}
+
+\begin{itemize}
+  \item Sostituire il Word2Vec addestrato sui nostri tweet con vettori pre-addestrati su grandi corpora di tweet (per esempio GloVe Twitter~\cite{pennington2014glove}, appreso su 2 miliardi di tweet).
+  \item Combinare i due modelli, che sbagliano su tweet diversi (risposte diverse nel 26\,\% dei casi).
+\end{itemize}
+
+\bibliographystyle{unsrt}
+\bibliography{bibl}
+
+\end{document}
