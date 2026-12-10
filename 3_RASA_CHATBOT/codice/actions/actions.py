@@ -13,7 +13,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional, Text, Tuple
 
 from rasa_sdk import Action, FormValidationAction, Tracker
-from rasa_sdk.events import ActiveLoop, EventType, SlotSet
+from rasa_sdk.events import ActiveLoop, EventType, SlotSet, UserUtteranceReverted
 from rasa_sdk.executor import CollectingDispatcher
 from rasa_sdk.types import DomainDict
 
@@ -582,7 +582,22 @@ class ActionAiuto(_AzioneTesto):
 
 
 class ActionFallback(Action):
-    """Messaggio non capito o fuori tema. Non chiama mai l'API e non tocca il form."""
+    """Messaggio non capito o fuori tema. Non chiama mai l'API e non tocca il form.
+
+    Ha due usi:
+    - dalle regole, per gli intent nlu_fallback e fuori_tema: poi la regola
+      prosegue (action_listen, oppure di nuovo il form);
+    - come fallback di dialogo della RulePolicy (core_fallback_action_name),
+      quando nessuna regola o story prevede cosa fare, per esempio un
+      messaggio che il form non sa interpretare. In questo caso nessuna regola
+      la segue: se non annullasse il messaggio dell'utente, la policy la
+      riprevederebbe dallo stesso stato fino al circuit breaker (10 azioni).
+      Come action_default_fallback di Rasa, annulla quindi il messaggio con
+      UserUtteranceReverted e il bot torna in ascolto; se c'è un form attivo,
+      ripete la sua domanda.
+    """
+
+    INTENT_DA_REGOLE = ("nlu_fallback", "fuori_tema")
 
     def name(self) -> Text:
         return "action_fallback"
@@ -592,6 +607,23 @@ class ActionFallback(Action):
         if intent_di(tracker) == "fuori_tema":
             dispatcher.utter_message(text=t(lingua, "fuori_tema"))
             return [SlotSet("lingua", lingua)]
+        if intent_di(tracker) in self.INTENT_DA_REGOLE:
+            self._non_capito(dispatcher, tracker, lingua)
+            return [SlotSet("lingua", lingua)]
+
+        # fallback di dialogo
+        richiesto = tracker.get_slot("requested_slot")
+        if tracker.active_loop_name and richiesto:
+            dispatcher.utter_message(text=t(lingua, "non_capito"))
+            dispatcher.utter_message(response=f"utter_ask_{richiesto}")
+        else:
+            self._non_capito(dispatcher, tracker, lingua)
+        # SlotSet dopo il revert: UserUtteranceReverted annulla anche gli
+        # eventi precedenti dello stesso turno
+        return [UserUtteranceReverted(), SlotSet("lingua", lingua)]
+
+    @staticmethod
+    def _non_capito(dispatcher, tracker, lingua):
         razze = razze_messaggio(tracker)
         if razze:
             r = razze[0]
@@ -604,7 +636,6 @@ class ActionFallback(Action):
             )
         else:
             dispatcher.utter_message(text=t(lingua, "non_capito"))
-        return [SlotSet("lingua", lingua)]
 
 
 class ActionAnnulla(Action):

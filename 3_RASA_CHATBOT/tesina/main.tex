@@ -104,6 +104,22 @@
     numberstyle=\tiny\color{black},
 }
 
+\lstdefinestyle{terminale}{
+    language={},
+    morecomment=[l]{\#},
+    commentstyle=\color{codegray},
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{backcolour},
+    frame=single,
+    rulecolor=\color{black!30},
+    numbers=none,
+    captionpos=b,
+    showstringspaces=false,
+    columns=fullflexible,
+    keepspaces=true,
+    breaklines=true,
+}
+
 % ============================================================
 \begin{document}
 \captionsetup[figure]{margin=1.5cm,font=small,labelfont={bf},name={Figura},labelsep=colon,textfont={it}}
@@ -171,7 +187,8 @@ fonte dei dati. Il chatbot deve:
   \item \textbf{confrontare due razze}, anche di specie diverse (un cane e un gatto);
   \item \textbf{cercare razze per caratteristiche} (es.\ ``cani che abbaiano poco'');
   \item suggerire i \textbf{requisiti di cura} di una razza, ricavandoli dai punteggi forniti dalle API;
-  \item dialogare indifferentemente in \textbf{italiano e in inglese}, con un unico modello.
+  \item dialogare indifferentemente in \textbf{italiano e in inglese}, con un unico modello;
+  \item essere utilizzabile da \textbf{Telegram}, ma soltanto dagli utenti autorizzati.
 \end{itemize}
 
 Il progetto ha anche un vincolo esterno importante: il piano gratuito delle API concede
@@ -234,7 +251,9 @@ Il chatbot è scritto in Python. Le librerie principali sono:
         \textbf{Rasa SDK 3.6.2}, per l'action server;
   \item \textbf{requests}, per le chiamate alle API, e \textbf{python-dotenv}, per leggere la chiave API
         da un file escluso dal repository;
-  \item \textbf{pytest}, per i test automatici della logica delle custom action.
+  \item \textbf{pytest}, per i test automatici della logica delle custom action;
+  \item \textbf{Tailscale Funnel}~\cite{tailscalefunnel}, per rendere raggiungibile da Internet il solo
+        indirizzo a cui Telegram consegna i messaggi.
 \end{itemize}
 Rasa 3.6 supporta soltanto le versioni di Python dalla 3.8 alla 3.10, mentre il resto del progetto usa
 Python 3.14. Per questo il chatbot ha un ambiente virtuale separato con Python 3.10, creato con
@@ -247,8 +266,10 @@ i vincoli che impongono. Il Capitolo~\ref{cap:nlu} presenta la comprensione del 
 entità, pipeline e gestione delle due lingue. Il Capitolo~\ref{cap:dialogo} descrive la gestione del
 dialogo, con particolare attenzione al form per il confronto tra razze. Il Capitolo~\ref{cap:azioni}
 illustra le custom action e il modo in cui rispettano il limite di chiamate. Il
-Capitolo~\ref{cap:valutazione} riporta la valutazione del chatbot e l'ultimo capitolo riassume le
-conclusioni.
+Capitolo~\ref{cap:telegram} descrive la pubblicazione del chatbot su Telegram e le misure che ne
+limitano l'accesso. Il Capitolo~\ref{cap:valutazione} riporta la valutazione del chatbot e l'ultimo
+capitolo riassume le conclusioni. L'Appendice~\ref{app:uso} raccoglie le istruzioni per installare,
+avviare e verificare il chatbot.
 
 % ============================================================
 %  CAPITOLO 2 - LA FONTE DEI DATI
@@ -438,7 +459,7 @@ in \texttt{nlu.yml}, gli elenchi delle razze in \texttt{lookups/razze\_cani.yml}
 \label{sec:nlu_intent}
 Il chatbot riconosce 12 intent addestrati, più l'intent \texttt{nlu\_fallback}, generato
 automaticamente quando il modello non è abbastanza sicuro (Tabella~\ref{tab:intent}). Ogni intent ha
-esempi sia in italiano sia in inglese, per un totale di 435 frasi.
+esempi sia in italiano sia in inglese, per un totale di 474 frasi.
 
 \begin{table}[H]
 \centering
@@ -450,17 +471,17 @@ esempi sia in italiano sia in inglese, per un totale di 435 frasi.
 Intent & Esempi (IT / EN) & Frasi \\
 \midrule
 \texttt{saluto}           & ``buongiorno'' / ``hello'' & 25 \\
-\texttt{congedo}          & ``ciao, a presto'' / ``see you later'' & 28 \\
+\texttt{congedo}          & ``ciao, a presto'' / ``see you later'' & 34 \\
 \texttt{ringraziamento}   & ``grazie mille'' / ``thanks a lot'' & 22 \\
-\texttt{aiuto}            & ``cosa sai fare?'' / ``what can you do?'' & 26 \\
-\texttt{annulla}          & ``lascia stare'' / ``never mind'' & 25 \\
+\texttt{aiuto}            & ``cosa sai fare?'' / ``what can you do?'' & 40 \\
+\texttt{annulla}          & ``lascia stare'' / ``never mind'' & 27 \\
 \texttt{fuori\_tema}      & ``che tempo fa oggi?'' / ``tell me a joke'' & 30 \\
-\texttt{info\_razza}      & ``quanto vive un persiano?'' / ``tell me about the beagle'' & 82 \\
-\texttt{cura\_razza}      & ``come si cura un husky?'' / ``what does a persian need?'' & 51 \\
-\texttt{confronta\_razze} & ``meglio un beagle o un bassotto?'' / ``compare husky and labrador'' & 48 \\
+\texttt{info\_razza}      & ``quanto vive un persiano?'' / ``tell me about the beagle'' & 88 \\
+\texttt{cura\_razza}      & ``come si cura un husky?'' / ``what does a persian need?'' & 54 \\
+\texttt{confronta\_razze} & ``meglio un beagle o un bassotto?'' / ``compare husky and labrador'' & 52 \\
 \texttt{cerca\_razze}     & ``cani che abbaiano poco'' / ``cats good with kids'' & 41 \\
 \texttt{scegli\_opzione}  & ``il secondo'' / ``the last one'' & 26 \\
-\texttt{informa}          & ``è un gatto'' / ``the labrador'' (risposte brevi) & 31 \\
+\texttt{informa}          & ``è un gatto'' / ``the labrador'' (risposte brevi) & 35 \\
 \texttt{nlu\_fallback}    & generato dal \texttt{FallbackClassifier}, non addestrato & -- \\
 \bottomrule
 \end{tabularx}
@@ -611,7 +632,7 @@ I nomi delle razze restano in inglese, come nelle API, anche nelle risposte in i
 \section{Conclusioni}
 \label{sec:nlu_conclusioni}
 \begin{itemize}
-  \item Il chatbot riconosce \textbf{12 intent} e \textbf{4 entità}, addestrati su 435 frasi in
+  \item Il chatbot riconosce \textbf{12 intent} e \textbf{4 entità}, addestrati su 474 frasi in
         italiano e in inglese.
   \item Le \textbf{lookup table} delle razze, scritte a mano, servono sia al riconoscimento delle
         entità sia a conoscere la specie senza chiamare le API.
@@ -779,7 +800,16 @@ L'azione \texttt{action\_fallback} gestisce i messaggi che il chatbot non può s
         direttamente la richiesta corrispondente.
 \end{itemize}
 La stessa azione è usata anche come \emph{fallback di dialogo}, cioè quando sono le policy a non sapere
-quale azione eseguire (confidenza inferiore a 0,3). In nessun caso il fallback chiama le API.
+quale azione eseguire (confidenza inferiore a 0,3). Succede, ad esempio, quando il form chiede la specie
+di una razza e l'utente scrive tutt'altro: il form rifiuta il messaggio e nessuna rule prevede quel
+caso. Qui l'azione deve comportarsi diversamente, perché dopo di essa non c'è una rule che indichi di
+tornare in ascolto. Se si limitasse a rispondere, la conversazione resterebbe nello stesso stato e le
+policy sceglierebbero di nuovo il fallback, fino al limite di 10 azioni per turno fissato da Rasa
+(\emph{circuit breaker}). Per questo, come il fallback predefinito di Rasa, in questo caso l'azione
+\textbf{annulla il messaggio dell'utente} (evento \texttt{UserUtteranceReverted}) e, se un form è
+attivo, ne ripete la domanda; il chatbot torna così in ascolto. Il problema è emerso durante la prova
+su Telegram (Sezione~\ref{sec:va_telegram}). In nessun caso il fallback chiama le API.
+
 Abbiamo scartato il fallback in due fasi offerto da Rasa (``intendevi X?''), che richiede intent di
 conferma e diniego non presenti nel chatbot: i pulsanti mirati ottengono un effetto simile in modo più
 semplice.
@@ -793,7 +823,8 @@ semplice.
   \item Il \textbf{form di confronto} raccoglie le informazioni mancanti senza chiamare le API, chiede
         la specie solo quando serve e gestisce interruzioni e annullamento.
   \item La \textbf{disambiguazione} conserva solo i nomi mostrati all'utente, mai i dati delle API.
-  \item Il \textbf{fallback} non chiama mai le API e, quando riconosce una razza, propone pulsanti mirati.
+  \item Il \textbf{fallback} non chiama mai le API e, quando riconosce una razza, propone pulsanti mirati;
+        usato come fallback di dialogo, annulla il messaggio dell'utente per non ripetersi.
 \end{itemize}
 
 % ============================================================
@@ -822,7 +853,7 @@ Il codice delle azioni si trova nella cartella \texttt{codice/actions} ed è div
 \toprule
 Modulo & Righe & Contenuto \\
 \midrule
-\texttt{actions.py}    & 715 & Le 11 custom action e la validazione del form \\
+\texttt{actions.py}    & 746 & Le 11 custom action e la validazione del form \\
 \texttt{api\_client.py}& 248 & Client delle API, budget per domanda, contatore delle chiamate \\
 \texttt{cura.py}       & 208 & Regole per i requisiti di cura \\
 \texttt{i18n.py}       & 176 & Riconoscimento della lingua e testi in italiano e in inglese \\
@@ -1000,7 +1031,240 @@ Domande del form & 0 & \\
 \end{itemize}
 
 % ============================================================
-%  CAPITOLO 6 - VALUTAZIONE
+%  CAPITOLO 6 - PUBBLICAZIONE SU TELEGRAM
+% ============================================================
+\chapter{Pubblicazione su Telegram}
+\label{cap:telegram}
+
+% ------------------------------------------------------------
+\section{Introduzione}
+\label{sec:te_intro}
+Rasa offre dei \emph{connettori} che collegano il chatbot a diversi canali di messaggistica. Abbiamo
+scelto Telegram, che permette di creare un bot gratuitamente tramite @BotFather. Il connettore di Rasa
+riceve i messaggi tramite \emph{webhook}: Telegram invia ogni messaggio con una richiesta HTTPS a un
+indirizzo pubblico, sul quale Rasa è in ascolto. Il chatbot gira però su un computer personale, che non
+è raggiungibile da Internet.
+
+C'è poi un secondo problema, più importante nel nostro caso: un bot Telegram è \textbf{pubblico}.
+Chiunque ne conosca il nome può scrivergli, e ogni domanda consuma le richieste API, che sono poche e
+condivise tra tutti gli utenti. Telegram non prevede bot privati, quindi il controllo degli accessi deve
+avvenire dalla nostra parte. Il resto del capitolo descrive come abbiamo affrontato i due problemi
+(Figura~\ref{fig:telegram}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=8mm and 12mm]
+  \node[esterno] (utente) {Utente\\Telegram};
+  \node[esterno, right=of utente] (tg) {Server\\Telegram};
+  \node[blocco, right=16mm of tg] (funnel) {Tailscale Funnel\\\footnotesize solo \texttt{/webhooks/telegram}};
+  \node[scelta, below=10mm of funnel] (segreto) {Secret token\\corretto?};
+  \node[scelta, left=of segreto] (ammesso) {Chat\\ammessa?};
+  \node[blocco, left=of ammesso] (rasa) {Rasa\\\footnotesize NLU, dialogo, azioni};
+  \node[dato, below=9mm of segreto] (rifiuto403) {HTTP 403};
+  \node[dato, below=9mm of ammesso] (privato) {``Bot privato.''\\ID nel log};
+  \draw[freccia] (utente) -- (tg);
+  \draw[freccia] (tg) -- node[etichetta, above] {HTTPS} (funnel);
+  \draw[freccia] (funnel) -- (segreto);
+  \draw[freccia] (segreto) -- node[etichetta, above] {sì} (ammesso);
+  \draw[freccia] (ammesso) -- node[etichetta, above] {sì} (rasa);
+  \draw[freccia] (segreto) -- node[etichetta, right] {no} (rifiuto403);
+  \draw[freccia] (ammesso) -- node[etichetta, right] {no} (privato);
+  \node[draw=black!40, dashed, rounded corners, inner sep=2.5mm, fit=(segreto)(ammesso),
+        label={[etichetta]above:connettore \texttt{TelegramPrivato}}] {};
+\end{tikzpicture}
+\caption{Percorso di un messaggio Telegram. Il Funnel pubblica solo l'indirizzo del webhook; il
+connettore scarta le richieste che non provengono da Telegram e i messaggi delle chat non autorizzate,
+prima che raggiungano Rasa}
+\label{fig:telegram}
+\end{figure}
+
+% ------------------------------------------------------------
+\section{Creazione del bot}
+\label{sec:te_bot}
+Un bot Telegram si crea scrivendo a \textbf{@BotFather}, il bot ufficiale di Telegram per la gestione
+dei bot. Con il comando \texttt{/newbot} si sceglie prima il nome visualizzato e poi lo
+\emph{username}, che deve terminare con ``bot''; al termine BotFather comunica l'indirizzo del bot
+(\texttt{t.me/cani\_gatti\_bot}) e il \textbf{token} con cui il programma si autentica presso
+l'API di Telegram (Figura~\ref{fig:botfather}). Il token dà il pieno controllo del bot, quindi va
+trattato come una password: lo abbiamo salvato nel file delle credenziali escluso dal repository,
+insieme alla chiave delle API Ninjas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.42\textwidth]{signal-2026-12-10-18-31-58-601.jpg}
+\caption{Creazione del bot con @BotFather. La parte finale del messaggio, che contiene il token, non è
+mostrata}
+\label{fig:botfather}
+\end{figure}
+
+Sempre tramite BotFather abbiamo disattivato la possibilità di aggiungere il bot ai gruppi
+(\texttt{/setjoingroups}, opzione \emph{Disable}): in un gruppo il bot riceverebbe messaggi da
+persone diverse, mentre il controllo degli accessi descritto nella Sezione~\ref{sec:te_accessi} è
+pensato per conversazioni private.
+
+% ------------------------------------------------------------
+\section{Esposizione del webhook}
+\label{sec:te_funnel}
+Per rendere raggiungibile il webhook abbiamo usato \textbf{Tailscale Funnel}~\cite{tailscalefunnel}.
+Tailscale crea una rete privata tra i dispositivi di un utente; la funzione Funnel pubblica su Internet,
+con un certificato HTTPS valido, un singolo servizio di uno di questi dispositivi, lasciando privati il
+resto del computer e gli altri dispositivi della rete. Rispetto ad alternative come ngrok, l'indirizzo
+non cambia tra un avvio e l'altro.
+
+Abbiamo ristretto l'esposizione al minimo indispensabile:
+\begin{itemize}
+  \item il Funnel pubblica soltanto il percorso \texttt{/webhooks/telegram}, non l'intera porta di Rasa:
+        le altre interfacce del server non sono raggiungibili da Internet;
+  \item per Telegram si usa un file di configurazione dei canali separato,
+        \texttt{credentials\_\allowbreak telegram.yml}, che attiva \textbf{solo} il connettore Telegram. Il canale
+        REST, usato durante lo sviluppo, accetterebbe messaggi da chiunque senza alcun filtro e
+        aggirerebbe i controlli descritti nella prossima sezione.
+\end{itemize}
+
+Il Funnel si attiva con un solo comando, che inoltra il percorso del webhook al server Rasa in ascolto
+sulla porta 5005:
+\begin{lstlisting}[style=terminale]
+tailscale funnel --bg --set-path /webhooks/telegram http://127.0.0.1:5005/webhooks/telegram
+\end{lstlisting}
+L'indirizzo pubblico ha la forma \texttt{https://<macchina>.<tailnet>.ts.net/\allowbreak
+webhooks/\allowbreak telegram/\allowbreak webhook}. Con l'opzione \texttt{--bg} il Funnel resta
+attivo anche dopo la chiusura del terminale e dopo un riavvio del computer, quindi va spento
+esplicitamente quando il bot non serve più:
+\begin{lstlisting}[style=terminale]
+tailscale funnel reset     # rimuove la configurazione Funnel di questa macchina
+tailscale funnel status    # verifica che non sia rimasto nulla
+\end{lstlisting}
+Il comando \texttt{reset} non rimuove solo il webhook: Funnel e \texttt{tailscale serve} condividono
+la stessa configurazione, quindi eventuali altri servizi pubblicati con \texttt{serve} vanno
+ricontrollati (\texttt{tailscale serve status}). Se invece si ferma solo Rasa lasciando attivo il
+Funnel, l'indirizzo resta raggiungibile ma risponde con un errore; Telegram conserva i messaggi non
+consegnati per un massimo di 24 ore e li recapita al riavvio successivo. In alternativa al Funnel si
+può usare ngrok, il cui indirizzo gratuito però cambia a ogni avvio e va quindi aggiornato ogni volta.
+
+% ------------------------------------------------------------
+\section{Controllo degli accessi}
+\label{sec:te_accessi}
+Abbiamo scritto un connettore personalizzato, \texttt{TelegramPrivato}, che si trova nel file
+\texttt{codice/\allowbreak canali/\allowbreak telegram\_privato.py} (168 righe), estende quello di Rasa e aggiunge due
+controlli in sequenza.
+
+\paragraph{La richiesta viene da Telegram?}
+Chi conosce l'indirizzo del webhook potrebbe inviare messaggi falsi, fingendosi Telegram e un utente
+autorizzato. Per evitarlo, all'avvio il connettore genera un \textbf{segreto casuale}, nuovo a ogni
+avvio, e lo registra presso Telegram insieme all'indirizzo del webhook. Telegram lo allega poi a ogni
+richiesta nell'intestazione \texttt{X-Telegram-Bot-Api-Secret-Token}~\cite{telegrambotapi}. Le richieste
+senza il segreto corretto vengono respinte con HTTP~403 prima ancora di essere lette; il confronto
+avviene in tempo costante, così da non rivelare informazioni sul segreto attraverso i tempi di risposta.
+La libreria usata da Rasa per Telegram, aiogram~2.15, non prevede questo parametro: il connettore
+registra quindi il webhook con una chiamata diretta all'API di Telegram. Per lo stesso motivo abbiamo
+disattivato la rotta \texttt{/set\_webhook} del connettore originale, che reimposterebbe il webhook
+senza segreto e permetterebbe a chiunque di renderlo inutilizzabile.
+
+\paragraph{La chat è autorizzata?}
+Il connettore inoltra a Rasa soltanto i messaggi delle chat il cui identificativo numerico compare
+nell'elenco \texttt{TELEGRAM\_UTENTI\_AMMESSI}. Agli altri risponde ``Bot privato'' e ne scrive
+l'identificativo nel log, senza che il messaggio raggiunga il modello o consumi richieste API. Con
+l'elenco vuoto il chatbot rifiuta tutti: è la scelta più sicura come impostazione predefinita, ed è anche
+il modo più semplice per scoprire il proprio identificativo, scrivendo al bot e leggendolo nel log
+(riga \texttt{Messaggio rifiutato dalla chat \ldots}); in alternativa lo si può chiedere al bot
+@userinfobot. L'elenco viene letto all'avvio, quindi dopo averlo modificato bisogna riavviare Rasa.
+L'identificativo di un gruppo è negativo (ad esempio \texttt{-100\ldots}): ammetterlo vorrebbe dire
+ammettere tutti i suoi membri, un motivo in più per impedire che il bot venga aggiunto ai gruppi. Il
+limite delle API resta comunque condiviso tra tutti gli utenti ammessi.
+
+\begin{table}[H]
+\centering
+\caption{Esito delle richieste al webhook}
+\label{tab:telegram_casi}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+Richiesta & Esito \\
+\midrule
+Senza secret token o con un segreto errato & HTTP 403, nessuna elaborazione \\
+Segreto corretto, chat ammessa & Il messaggio raggiunge Rasa \\
+Segreto corretto, chat non ammessa & Risposta ``Bot privato'', identificativo nel log \\
+Rotta \texttt{/set\_webhook} & HTTP 404 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Il token del bot, l'elenco degli utenti ammessi e l'indirizzo del webhook si trovano nello stesso file
+della chiave API, escluso dal repository; nessuna credenziale compare nel codice o nei file di
+configurazione:
+\begin{lstlisting}[style=terminale]
+API_KEY=chiave-api-ninjas
+TELEGRAM_TOKEN=token-di-botfather
+TELEGRAM_UTENTI_AMMESSI=123456789,987654321
+TELEGRAM_WEBHOOK_URL=https://<host-pubblico>/webhooks/telegram/webhook
+\end{lstlisting}
+All'avvio il connettore verifica anche che l'indirizzo termini con
+\texttt{/webhook}: un indirizzo incompleto, come abbiamo scoperto durante la prova
+(Sezione~\ref{sec:va_telegram}), fa fallire la consegna dei messaggi senza lasciare traccia nel log
+di Rasa.
+
+Infine, il connettore gestisce il comando \texttt{/start}, che Telegram invia quando un utente apre la
+chat con il bot. Rasa interpreta i messaggi che iniziano con ``/'' come intent scritti direttamente, ma
+\texttt{start} non è un intent del chatbot: il messaggio passava quindi al modello, che lo classificava
+come \texttt{annulla} con confidenza 0,99, e la prima risposta del bot era ``Non c'è niente da
+annullare''. Il connettore traduce perciò \texttt{/start} nell'intent di saluto, e la conversazione si
+apre con la presentazione del chatbot.
+
+% ------------------------------------------------------------
+\section{Esempi di conversazione}
+\label{sec:te_esempi}
+La Figura~\ref{fig:telegram_esempi} mostra il chatbot in uso su Telegram, con le API reali, in una
+conversazione in italiano che tocca tutte e quattro le funzioni descritte nella
+Sezione~\ref{sec:az_funzioni}. Le risposte sono le stesse che il chatbot dà da terminale: il
+connettore si limita a inoltrarle. L'unica differenza è che Telegram mostra l'anteprima
+dell'immagine della razza, di cui le API forniscono solo l'indirizzo.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.31\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{signal-2026-12-10-18-40-23-773.png}
+  \caption{Informazioni su una razza: una sola chiamata, perché la specie è nota}
+  \label{fig:tg_info}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{signal-2026-12-10-18-40-23-773_002.png}
+  \caption{Requisiti di cura del persiano e inizio di una ricerca per caratteristiche}
+  \label{fig:tg_cura}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{signal-2026-12-10-18-40-23-773_003.png}
+  \caption{Fine della ricerca e confronto tra beagle e rottweiler}
+  \label{fig:tg_confronto}
+\end{subfigure}
+\caption{Il chatbot su Telegram. La ricerca ``cani che abbaiano poco'' usa due chiamate
+(\texttt{barking=1} e \texttt{barking=2}), ciascuna limitata a 20 risultati: il chatbot elenca le
+prime 20 razze e segnala le altre}
+\label{fig:telegram_esempi}
+\end{figure}
+
+Nella scheda del siamese (Figura~\ref{fig:tg_info}) compare anche il miagolio, il campo non documentato
+delle API, che il chatbot mostra solo quando è presente. Le indicazioni di cura
+(Figura~\ref{fig:tg_cura}) terminano con l'avvertenza che si tratta di indicazioni generali, e il
+confronto (Figura~\ref{fig:tg_confronto}) affianca i valori delle due razze sulla stessa riga.
+
+% ------------------------------------------------------------
+\section{Conclusioni}
+\label{sec:te_conclusioni}
+\begin{itemize}
+  \item Il chatbot è utilizzabile da \textbf{Telegram} tramite un connettore che estende quello di Rasa.
+  \item \textbf{Tailscale Funnel} pubblica solo il percorso del webhook; il canale REST non è attivo.
+  \item Il \textbf{secret token} garantisce che le richieste provengano da Telegram, l'\textbf{elenco
+        degli utenti ammessi} che solo chi è autorizzato possa consumare le richieste API.
+  \item Nessuna credenziale è salvata nel repository.
+  \item Su Telegram il chatbot offre \textbf{tutte le funzioni} disponibili da terminale, con le stesse
+        risposte.
+\end{itemize}
+
+% ============================================================
+%  CAPITOLO 7 - VALUTAZIONE
 % ============================================================
 \chapter{Valutazione}
 \label{cap:valutazione}
@@ -1008,16 +1272,16 @@ Domande del form & 0 & \\
 % ------------------------------------------------------------
 \section{Introduzione}
 \label{sec:va_intro}
-Abbiamo valutato il chatbot su quattro livelli: la logica delle custom action, la comprensione del
-linguaggio, la gestione del dialogo e il funzionamento con le API reali. Una regola ha guidato tutta la
+Abbiamo valutato il chatbot su cinque livelli: la logica delle custom action, la comprensione del
+linguaggio, la gestione del dialogo, il funzionamento con le API reali e l'uso da Telegram. Una regola ha guidato tutta la
 valutazione: \textbf{i test automatici non consumano richieste}. Usano tutti la modalità con dati
 fittizi o richieste simulate, e le chiamate reali sono riservate alla prova finale.
 
 % ------------------------------------------------------------
 \section{Test della logica}
 \label{sec:va_pytest}
-La logica delle custom action è verificata da 38 test automatici scritti con pytest
-(Tabella~\ref{tab:pytest}), che passano tutti.
+La logica delle custom action e del connettore Telegram è verificata da 63 test automatici scritti con
+pytest (Tabella~\ref{tab:pytest}), che passano tutti.
 
 \begin{table}[H]
 \centering
@@ -1030,7 +1294,8 @@ File & Test & Cosa verificano \\
 \midrule
 \texttt{test\_api\_client.py} & 8 & Blocco della terza chiamata, contatore condiviso tra cani e gatti, soglie orarie e mensili, blocco di un'ora dopo un HTTP 429, presenza su disco dei soli orari \\
 \texttt{test\_cura.py} & 15 & Confini delle fasce, inversione del \texttt{grooming} dei gatti, assenza di \texttt{meowing} senza errori, ordine per impegno, presenza dell'avviso, testi in entrambe le lingue \\
-\texttt{test\_form.py} & 15 & Estrazione di due razze da un messaggio, razza ripetuta, razza sconosciuta, slot dinamici, confronto con 2 chiamate, disambiguazione, ricerca, fallback senza chiamate \\
+\texttt{test\_form.py} & 19 & Estrazione di due razze da un messaggio, razza ripetuta, razza sconosciuta, slot dinamici, confronto con 2 chiamate, disambiguazione, ricerca, fallback senza chiamate, fallback di dialogo che annulla il messaggio \\
+\texttt{test\_telegram\_privato.py} & 21 & Utenti ammessi e respinti, elenco vuoto, traduzione di \texttt{/start}, lettura della configurazione, indirizzo del webhook incompleto, registrazione del segreto, verifica del segreto; una prova con un vero server web locale che riceve le richieste come farebbe Telegram \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1042,20 +1307,24 @@ File & Test & Cosa verificano \\
 \subsection{Test per lingua}
 Per misurare l'accuratezza separatamente nelle due lingue abbiamo scritto due insiemi di test, uno per
 l'italiano e uno per l'inglese, ciascuno con 41 frasi diverse da quelle di addestramento. La
-Tabella~\ref{tab:nlu_risultati} riporta i risultati del primo modello e di quello finale.
+Tabella~\ref{tab:nlu_risultati} riporta i risultati di quattro modelli: il primo, quello ottenuto al
+termine delle correzioni descritte in questa sezione, quello riaddestrato dopo la prova su Telegram
+(Sezione~\ref{sec:va_telegram}) e il modello finale, che corregge le regressioni di quest'ultimo.
 
 \begin{table}[H]
 \centering
 \caption{Accuratezza della NLU sui test per lingua}
 \label{tab:nlu_risultati}
-\begin{tabular}{l c c c c}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l c c c c c c c c}
 \toprule
- & \multicolumn{2}{c}{Primo modello} & \multicolumn{2}{c}{Modello finale} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Metrica & IT & EN & IT & EN \\
+ & \multicolumn{2}{c}{Primo} & \multicolumn{2}{c}{Correzioni} & \multicolumn{2}{c}{Dopo Telegram} & \multicolumn{2}{c}{Finale} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Metrica & IT & EN & IT & EN & IT & EN & IT & EN \\
 \midrule
-Accuratezza intent       & \SI{97.6}{\percent} & \SI{92.7}{\percent} & \SI{100}{\percent} & \SI{100}{\percent} \\
-F1 delle entità (pesato) & 0,970 & 0,984 & 0,984 & 0,970 \\
+Accuratezza intent       & \SI{97.6}{\percent} & \SI{92.7}{\percent} & \SI{100}{\percent} & \SI{100}{\percent} & \SI{97.6}{\percent} & \SI{100}{\percent} & \SI{97.6}{\percent} & \SI{100}{\percent} \\
+F1 delle entità (pesato) & 0,970 & 0,984 & 0,984 & 0,970 & 0,948 & 0,953 & 0,988 & 1,000 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1066,6 +1335,28 @@ richiesta di riformulare. L'errore più interessante era invece ``parlami del da
 come confronto con confidenza 1,0, e lo stesso accadeva in inglese con ``tell me about the dalmatian''.
 La causa era nei dati: negli esempi di addestramento il dalmata compariva \textbf{solo in una frase di
 confronto}, e il modello aveva associato la razza stessa a quell'intent.
+
+Il modello ``dopo Telegram'' differisce da quello ``dopo le correzioni'' soltanto per 14 nuovi
+esempi dell'intent \texttt{aiuto}, aggiunti dopo la prova su Telegram. Il riaddestramento ha però
+cambiato anche risposte che non c'entravano: una frase italiana (``quali domande sai gestire'')
+viene classificata come richiesta di cura, con confidenza 0,82, per l'ambiguità di ``gestire'' già
+incontrata nella sonda; due razze (samoiedo e malamute) non vengono più riconosciute in una frase, e in
+``see you soon'' la parola ``soon'' viene scambiata per una razza.
+
+Abbiamo corretto gli errori sulle entità, lasciando invece quello su ``gestire''. Ancora una volta la
+causa era nei dati: samoiedo e malamute comparivano solo nelle lookup table e nei sinonimi, mai in una
+frase annotata, e nessun congedo conteneva ``soon'' o ``presto''. Abbiamo aggiunto 14 frasi di
+informazioni, cura e confronto con le due razze e 6 congedi (``talk to you soon'', ``ci vediamo
+presto'', \ldots), scritti in modo diverso dalle frasi di test. Ogni riaddestramento ha però spostato
+qualche errore altrove: ``siamese'' da solo veniva preso per un confronto, ``how do I take care of a
+rottweiler?'' finiva nel fallback, ``interested'' veniva estratto come razza. Li abbiamo corretti con
+altri 5 esempi (risposte brevi con razze, una frase di cura sul rottweiler, due annullamenti del tipo
+``non mi interessa più''). Ci siamo fermati quando l'unico errore rimasto sulle entità era
+``commedia'', estratto come livello in una domanda fuori tema (``chi ha scritto la divina
+commedia?''): l'errore non ha effetti, perché la risposta fuori tema non usa le entità e ``commedia''
+non è un livello valido. Va ricordato che \texttt{rasa test} valuta l'intent ignorando il
+FallbackClassifier: interrogando direttamente il modello finale abbiamo verificato che nessuna delle 82
+frasi di test finisce nel fallback.
 
 \subsection{Sonda sulle razze}
 Per capire se il problema riguardasse altre razze abbiamo costruito una \textbf{sonda}: per ognuno dei
@@ -1089,7 +1380,11 @@ Passo & Errori & Causa individuata & Correzione \\
 2 & 30 (\SI{1.3}{\percent}) & ``what do you know about the X?'' scambiato per aiuto, simile all'esempio ``what do you know?'' & Frasi di informazioni con quella costruzione; seme casuale fisso \\
 3 & 3 (\SI{0.1}{\percent}) & ``cavalier'' simile a ``cavalli'' (fuori tema); ``gestire'' e ``take care'' ambigui & Frasi mirate \\
 4--6 & 3--6 & Pastore tedesco, belgian malinois, german shorthaired pointer presenti in un solo intent & Ogni razza delle frasi di confronto e di cura compare anche in un altro intent \\
-Finale & 7 (\SI{0.3}{\percent}) & Nomi lunghi o italiani in ``how do I take care of a X?'' & Nessuna \\
+7 & 7 (\SI{0.3}{\percent}) & Nomi lunghi o italiani in ``how do I take care of a X?'' & Nessuna \\
+8 & 2 (\SI{0.1}{\percent}) & Nomi italiani del gatto delle foreste norvegesi nella stessa frase & Nessuna (esempi di \texttt{aiuto} aggiunti per un altro motivo) \\
+9 & 6 (\SI{0.3}{\percent}) & Risposte brevi ``the malamute'' in \texttt{informa}: ``tell me about the malamute'' ambigua & Risposte brevi con altre razze \\
+10 & 2 (\SI{0.1}{\percent}) & Rottweiler mai presente negli esempi di cura & Una frase di cura sul rottweiler \\
+Finale & 0 & -- & -- \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1104,14 +1399,25 @@ Due osservazioni emergono da questo processo:
         \textbf{ogni razza presente negli esempi di un intent ``specifico'' (confronto, cura) deve
         comparire anche in un altro intent}. Lo script di controllo la verifica automaticamente.
 \end{itemize}
-I 7 errori residui riguardano tutti la stessa frase inglese con nomi lunghi o italiani (ad esempio
-``how do I take care of a bovaro del bernese?''), un uso poco realistico. Ci siamo fermati a questo
-punto perché ulteriori correzioni spostavano questi pochi errori su altre razze.
+Al passo 7 restavano 7 errori, tutti sulla stessa frase inglese con nomi lunghi o italiani (ad
+esempio ``how do I take care of a bovaro del bernese?''), un uso poco realistico. Ci siamo fermati a
+questo punto perché ulteriori correzioni spostavano questi pochi errori su altre razze. Il modello
+riaddestrato dopo la prova su Telegram (passo 8) ne sbagliava 2, dello stesso tipo (``how do I take
+care of a norvegese delle foreste?''). I passi 9 e 10 nascono dalla correzione delle entità descritta
+sopra: aggiungere il malamute alle risposte brevi ha confuso le richieste di informazioni su quella
+razza. Il modello finale non sbaglia nessuna frase della sonda, ma anche gli errori sul gatto delle
+foreste norvegesi sono scomparsi senza essere stati corretti: è il segno che su un dataset così piccolo
+questi pochi errori dipendono in parte dal caso.
 
 \subsection{Una precisazione sui risultati}
 Alcune correzioni (passi 2 e 3) sono partite da errori osservati nei test per lingua. Non abbiamo mai
-copiato frasi di test nei dati di addestramento, ma i test non sono più del tutto ``mai visti'': il
-\SI{100}{\percent} della Tabella~\ref{tab:nlu_risultati} va quindi considerato ottimistico. La sonda,
+copiato frasi di test nei dati di addestramento, ma i test non sono più del tutto ``mai visti'': i
+risultati della Tabella~\ref{tab:nlu_risultati} vanno quindi considerati ottimistici. Il modello
+``dopo Telegram'' mostra anche quanto siano fragili su insiemi così piccoli: aggiungere esempi a un solo intent è bastato
+a spostare un errore su un altro. Le ultime correzioni (samoiedo, malamute, ``soon'') partono anch'esse
+da errori dei test per lingua, e un congedo aggiunto (``ci sentiamo presto'') è vicino a una frase di
+test (``ci sentiamo''), che il modello precedente riconosceva con una confidenza appena sopra la soglia
+del fallback. La sonda,
 che copre tutte le razze, è un indicatore più affidabile. Una valutazione rigorosa richiederebbe un
 nuovo insieme di test, scritto da chi non ha partecipato alla costruzione dei dati.
 
@@ -1164,20 +1470,85 @@ risultava poco naturale. Ora il chatbot avverte che i risultati potrebbero esser
 formula ``rated high for''.
 
 % ------------------------------------------------------------
+\section{Prova su Telegram}
+\label{sec:va_telegram}
+L'ultima prova è stata l'uso del chatbot da Telegram, con l'action server collegato alle API reali. Ha
+fatto emergere tre problemi, tutti invisibili nei test precedenti.
+
+\paragraph{Messaggi mai arrivati.}
+Al primo avvio i messaggi inviati al bot non comparivano nel log di Rasa. Interrogando Telegram sullo
+stato del webhook abbiamo trovato 3 messaggi in attesa e l'errore \emph{405 Method Not Allowed}:
+l'indirizzo configurato mancava della parte finale \texttt{/webhook}, quindi Telegram consegnava i
+messaggi a una rotta di controllo che accetta solo richieste di lettura. Il server web le rifiutava
+prima che raggiungessero il connettore, e per questo non restava traccia nel log. Oltre a correggere
+l'indirizzo, abbiamo fatto in modo che il connettore si rifiuti di partire con un indirizzo
+incompleto (Sezione~\ref{sec:te_accessi}).
+
+\paragraph{``Non ho capito''.}
+Un utente che non capisce una risposta scrive spesso ``non ho capito''. Il modello classificava questa
+frase come \texttt{annulla}, con confidenza 0,93, probabilmente per la negazione presente in esempi
+come ``non importa'' e ``non mi serve più''. Fuori dal form il chatbot rispondeva quindi ``Non c'è
+niente da annullare''; durante il form la situazione era peggiore, perché il confronto veniva chiuso e
+le razze già indicate andavano perse. Nessun esempio di addestramento esprimeva questo bisogno: abbiamo
+aggiunto all'intent \texttt{aiuto} 14 frasi in italiano e in inglese (``non ho capito'', ``in che
+senso?'', ``I don't understand'', \ldots). Dopo il riaddestramento la frase, e varianti mai viste come
+``non ho capito niente'' o ``sorry, I don't understand'', vengono classificate come \texttt{aiuto} con
+confidenza 1,0, mentre le frasi di annullamento restano \texttt{annulla}. Durante il form, la rule
+già esistente per l'aiuto mostra le istruzioni e ripete la domanda in sospeso.
+
+\paragraph{Un ciclo nel dialogo.}
+Il secondo problema riguardava il dialogo. Una conversazione reale è terminata con il messaggio di Rasa
+\emph{``Circuit breaker tripped''}. Il log non riportava errori e, al momento del blocco, nessuna
+chiamata API. L'abbiamo ricostruita così:
+\begin{quote}\small
+\utente{confronta Spynx e persiano}
+\risposta{Spynx è un cane o un gatto?}
+\utente{Sphynx}
+\risposta{Sphynx (gatto) \ldots\\Spynx è un cane o un gatto?}
+\utente{e il persiano?}
+\risposta{Non ho capito bene. Vuoi informazioni sul Persian o sapere come prendertene cura?\\
+\emph{(la stessa risposta, 10 volte)}}
+\end{quote}
+Il nome scritto male non è nelle lookup table, quindi il form chiede la specie. L'ultimo messaggio non
+risponde alla domanda: il form lo rifiuta e nessuna rule prevede il caso, così le policy ricorrono al
+fallback di dialogo. La nostra azione rispondeva ma non cambiava lo stato della conversazione, e veniva
+scelta di nuovo fino al limite di 10 azioni. Le test stories non l'avevano rilevato perché coprono le
+interruzioni del form previste dalle rules (aiuto, fuori tema, messaggio non capito), mentre qui il
+messaggio era stato capito, ma non era una risposta al form.
+
+Dopo la correzione descritta nella Sezione~\ref{sec:di_fallback}, abbiamo cercato altri casi simili in
+modo sistematico, con l'action server in modalità fittizia: 145 conversazioni, ottenute combinando 5
+inizi (tra cui il confronto con un nome scritto male) con 29 possibili seguiti (ringraziamenti, domande
+di approfondimento, risposte brevi, emoji, altre razze). Prima della correzione due conversazioni
+entravano nel ciclo; dopo, nessuna. Le 11 test stories e le loro 75 azioni risultano ancora tutte
+corrette. Infine abbiamo ripetuto la prova su Telegram, con le API reali: il chatbot non entra più nel
+ciclo e continua a rispondere normalmente.
+
+La conversazione mostra anche un limite, che non abbiamo corretto: quando l'utente riscrive
+correttamente il nome mentre il form gli chiede la specie (``Sphynx''), il chatbot lo interpreta come
+una nuova richiesta di informazioni e non sostituisce il nome sbagliato nel confronto.
+
+% ------------------------------------------------------------
 \section{Conclusioni}
 \label{sec:va_conclusioni}
 \begin{itemize}
-  \item I \textbf{38 test della logica} e le \textbf{11 test stories} passano tutti, senza consumare
+  \item I \textbf{63 test della logica} e le \textbf{11 test stories} passano tutti, senza consumare
         richieste alle API.
-  \item Il modello finale classifica correttamente tutte le frasi dei test per lingua e sbaglia
-        \textbf{7 frasi su \num{2248}} della sonda sulle razze; il primo risultato è però ottimistico.
+  \item Il modello finale sbaglia l'intent di \textbf{una frase su 82} dei test per lingua e
+        \textbf{nessuna delle \num{2248} frasi} della sonda sulle razze; entrambi i risultati sono però
+        ottimistici, perché alcune correzioni sono partite da errori osservati.
   \item L'errore più rilevante dipendeva dai \textbf{dati}, non dal modello: una razza presente negli
         esempi di un solo intent viene associata a quell'intent.
   \item Con le API reali il chatbot ha usato \textbf{esattamente le chiamate previste}.
+  \item La prova su \textbf{Telegram} ha rivelato un indirizzo del webhook incompleto, una frase
+        comune (``non ho capito'') scambiata per un annullamento e un ciclo nel fallback di dialogo,
+        non coperto dalle test stories; tutti e tre sono stati corretti. Una ricerca
+        su 145 conversazioni non ha trovato altri cicli, e la correzione è stata verificata anche su
+        Telegram.
 \end{itemize}
 
 % ============================================================
-%  CAPITOLO 7 - CONCLUSIONI
+%  CAPITOLO 8 - CONCLUSIONI
 % ============================================================
 \chapter{CONCLUSIONI}
 \label{cap:conclusioni}
@@ -1192,13 +1563,16 @@ condivise tra due servizi, e nessuna possibilità di memorizzare i dati. Lo abbi
 budget di 2 chiamate per domanda verificato dal codice, un contatore persistente che salva solo gli orari
 delle chiamate e alcune scelte di progetto che evitano chiamate inutili: lookup table scritte a mano per
 conoscere la specie, un form che raccoglie tutte le informazioni prima di chiamare le API e un
-fallback che non le chiama mai.
+fallback che non le chiama mai. Lo stesso vincolo ha guidato la pubblicazione su Telegram: un bot
+Telegram è pubblico, quindi il connettore accetta solo richieste autenticate da Telegram e solo messaggi
+degli utenti autorizzati.
 
 La valutazione ha mostrato che un unico modello con una pipeline indipendente dalla lingua gestisce bene
 le due lingue. Ha anche mostrato che, con un dataset piccolo, la qualità dipende soprattutto dalla
 \textbf{distribuzione degli esempi}: una razza citata in un solo intent basta a far sbagliare il
 modello. Strumenti semplici, come una sonda su tutte le razze e un controllo automatico dei dati, si
-sono rivelati più utili della sola misura di accuratezza su un piccolo insieme di test.
+sono rivelati più utili della sola misura di accuratezza su un piccolo insieme di test. Allo stesso modo,
+l'uso reale da Telegram ha fatto emergere un ciclo nel dialogo che le test stories non coprivano.
 
 \section*{Limiti}
 \begin{itemize}
@@ -1210,6 +1584,9 @@ sono rivelati più utili della sola misura di accuratezza su un piccolo insieme 
         veterinario.
   \item I test per lingua sono piccoli (41 frasi ciascuno) e, come discusso, non più del tutto
         indipendenti dai dati di addestramento.
+  \item Su Telegram le conversazioni sono conservate in memoria e si perdono al riavvio, e il chatbot è
+        disponibile solo finché il computer che lo ospita è acceso.
+  \item Durante il confronto, un nome di razza corretto dall'utente non sostituisce quello sbagliato.
 \end{itemize}
 
 \section*{Sviluppi futuri}
@@ -1218,8 +1595,105 @@ sono rivelati più utili della sola misura di accuratezza su un piccolo insieme 
         al progetto.
   \item Ampliare le lookup table e gli esempi, mantenendo la regola per cui ogni razza compare in più
         intent.
-  \item Pubblicare il chatbot su un canale di messaggistica, usando i connettori già offerti da Rasa.
+  \item Salvare le conversazioni in un \emph{tracker store} persistente e ospitare il chatbot su un
+        server sempre attivo.
+  \item Permettere di correggere una razza durante il confronto, sostituendo il nome indicato in
+        precedenza.
 \end{itemize}
+
+% ============================================================
+%  APPENDICE - INSTALLAZIONE E USO
+% ============================================================
+\begin{appendices}
+\chapter{Installazione e uso}
+\label{app:uso}
+Questa appendice riassume i comandi per installare, avviare e verificare il chatbot; le stesse
+istruzioni si trovano nel file \texttt{README.md} del progetto. Tutti i comandi vanno eseguiti nella
+cartella \texttt{3\_RASA\_CHATBOT/\allowbreak codice}.
+
+\section{Installazione}
+Rasa~3.6 richiede Python 3.8--3.10, quindi il chatbot usa un ambiente virtuale separato, creato con
+\texttt{uv}:
+\begin{lstlisting}[style=terminale]
+uv venv --python 3.10 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+\end{lstlisting}
+Il file \texttt{requirements.txt} contiene Rasa~3.6.21, Rasa SDK~3.6.2, \texttt{requests},
+\texttt{python-dotenv} e \texttt{pytest}. La chiave delle API va nel file
+\texttt{3\_RASA\_CHATBOT/\allowbreak api-key.env}, escluso dal repository, nella forma
+\texttt{API\_KEY=la-tua-chiave}; lo stesso file contiene le variabili per Telegram
+(Sezione~\ref{sec:te_accessi}).
+
+\section{Avvio}
+Il chatbot è composto da due processi: l'action server, che esegue le custom action e interroga le
+API, e il server Rasa, che contiene il modello. Per provarlo da terminale:
+\begin{lstlisting}[style=terminale]
+.venv/bin/rasa train                  # addestra il modello (in models/)
+.venv/bin/rasa run actions            # terminale 1: action server (chiamate API reali)
+.venv/bin/rasa shell                  # terminale 2: chat da terminale
+\end{lstlisting}
+Per provare il chatbot \textbf{senza consumare richieste API}, l'action server si può avviare con
+dati finti, scritti a mano nel file \texttt{tests/\allowbreak fixtures/\allowbreak
+razze\_finte.json} e non corrispondenti a informazioni reali:
+\begin{lstlisting}[style=terminale]
+API_MOCK=1 .venv/bin/rasa run actions
+\end{lstlisting}
+Per Telegram, dopo aver attivato il Funnel (Sezione~\ref{sec:te_funnel}), il server Rasa va avviato
+con il file dei canali dedicato:
+\begin{lstlisting}[style=terminale]
+# terminale 1
+.venv/bin/rasa run actions
+# terminale 2
+.venv/bin/rasa run -m models --credentials credentials_telegram.yml --port 5005
+\end{lstlisting}
+Per fermare il bot si chiudono i due processi con \texttt{Ctrl+C} e si spegne il Funnel con
+\texttt{tailscale funnel reset}.
+
+\section{Verifiche}
+Nessuno dei comandi seguenti fa chiamate reali alle API:
+\begin{lstlisting}[style=terminale]
+# logica: budget, limiti, cura, form, filtro Telegram
+.venv/bin/python -m pytest tests
+# coerenza dei dati di addestramento
+.venv/bin/rasa data validate
+# test NLU per lingua
+.venv/bin/rasa test nlu --nlu tests/test_nlu_it.yml --out results/nlu_it
+.venv/bin/rasa test nlu --nlu tests/test_nlu_en.yml --out results/nlu_en
+# test stories, con l'action server finto
+API_MOCK=1 USAGE_FILE=/tmp/usage_test.json .venv/bin/rasa run actions &
+.venv/bin/rasa test core --stories tests/test_stories.yml --out results/core
+# razze presenti in un solo intent, sonda su tutte le razze
+.venv/bin/python tests/controlla_razze_training.py
+.venv/bin/python tests/sonda_razze.py models/cani-gatti.tar.gz results/sonda_errori.json
+\end{lstlisting}
+La variabile \texttt{USAGE\_FILE} fa usare all'action server finto un contatore delle chiamate
+separato, così che le prove non modifichino quello reale.
+
+\section{Struttura del progetto}
+\begin{table}[H]
+\centering
+\caption{File principali della cartella \texttt{codice}}
+\label{tab:struttura}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.38\textwidth} X}
+\toprule
+File o cartella & Contenuto \\
+\midrule
+\texttt{config.yml}, \texttt{domain.yml}, \texttt{endpoints.yml} & Pipeline e policy, dominio, indirizzo dell'action server \\
+\texttt{credentials.yml} & Canale REST, per lo sviluppo \\
+\texttt{credentials\_telegram.yml} & Solo il canale Telegram privato \\
+\texttt{canali/telegram\_privato.py} & Connettore Telegram con secret token e utenti ammessi \\
+\texttt{data/nlu.yml} & Esempi in italiano e in inglese, sinonimi \\
+\texttt{data/lookups/} & Razze di cani e gatti con i nomi italiani, scritte a mano \\
+\texttt{data/rules.yml}, \texttt{data/stories.yml} & Rules e stories del dialogo \\
+\texttt{actions/} & Custom action (Tabella~\ref{tab:moduli}) \\
+\texttt{usage/api\_usage.json} & Orari delle chiamate API, per il rispetto dei limiti \\
+\texttt{tests/} & Test della logica, test NLU per lingua, test stories, dati finti, sonda \\
+\texttt{models/} & Modello addestrato \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{appendices}
 
 % -------------------- Bibliografia --------------------
 \bibliographystyle{ieeetr}

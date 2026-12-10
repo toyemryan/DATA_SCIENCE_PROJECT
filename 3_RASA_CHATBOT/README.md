@@ -42,10 +42,52 @@ API_MOCK=1 .venv/bin/rasa run actions
 ```
 I dati finti in `codice/tests/fixtures/razze_finte.json` sono scritti a mano e non sono informazioni reali.
 
+## Telegram (bot privato)
+Il bot può rispondere anche su Telegram tramite un connettore personalizzato, [codice/canali/telegram_privato.py](codice/canali/telegram_privato.py). Il connettore fa due controlli prima di passare un messaggio a Rasa:
+- **secret token**: all'avvio registra il webhook presso Telegram con un segreto casuale, nuovo a ogni avvio. Telegram lo allega a ogni richiesta, e le richieste senza il segreto corretto vengono respinte con 403, così nessuno può fingersi Telegram. La rotta `/set_webhook` del connettore standard è disattivata (404), perché reimposterebbe il webhook senza segreto.
+- **utenti ammessi**: inoltra a Rasa solo i messaggi delle chat ammesse; agli altri risponde "Bot privato" e registra nel log il loro ID.
+
+In questo modo nessun estraneo può consumare le chiamate API.
+
+1. Crea il bot con [@BotFather](https://t.me/BotFather) (`/newbot`) e, per impedire che venga aggiunto ai gruppi, usa `/setjoingroups` → *Disable*.
+2. Esponi **solo il webhook** con un URL HTTPS pubblico. Con Tailscale Funnel:
+   ```bash
+   tailscale funnel --bg --set-path /webhooks/telegram http://127.0.0.1:5005/webhooks/telegram
+   ```
+   L'URL è `https://<macchina>.<tailnet>.ts.net/webhooks/telegram/webhook` e non cambia tra un avvio e l'altro (per spegnerlo vedi sotto). In alternativa si può usare `ngrok http 5005`, il cui URL gratuito però cambia a ogni avvio.
+3. Aggiungi in `3_RASA_CHATBOT/api-key.env`:
+   ```
+   TELEGRAM_TOKEN=token-di-botfather
+   TELEGRAM_UTENTI_AMMESSI=123456789,987654321
+   TELEGRAM_WEBHOOK_URL=https://<host-pubblico>/webhooks/telegram/webhook
+   ```
+4. Avvia:
+   ```bash
+   cd 3_RASA_CHATBOT/codice
+   .venv/bin/rasa run actions                                                   # terminale 1
+   .venv/bin/rasa run -m models --credentials credentials_telegram.yml --port 5005   # terminale 2
+   ```
+
+Con `TELEGRAM_UTENTI_AMMESSI` vuota il bot rifiuta tutti. Per trovare il tuo ID scrivi al bot e copialo dal log del terminale 2 (riga `Messaggio rifiutato dalla chat …`), oppure chiedilo a @userinfobot. Dopo aver modificato la lista, riavvia il terminale 2. L'ID di un gruppo è negativo (es. `-100…`) e ammetterlo vuol dire ammettere tutti i membri del gruppo.
+
+Il limite delle API resta condiviso tra tutti gli utenti ammessi. Le conversazioni sono tenute in memoria e si perdono al riavvio.
+
+### Spegnere il bot e il Funnel
+Con `--bg` il Funnel resta attivo anche dopo aver chiuso il terminale e dopo un riavvio del computer: va spento esplicitamente.
+1. Ferma Rasa e l'action server con `Ctrl+C` nei due terminali.
+2. Togli l'esposizione pubblica e controlla che non sia rimasto nulla:
+   ```bash
+   tailscale funnel reset     # rimuove la configurazione Funnel di questa macchina
+   tailscale funnel status    # deve risultare vuoto
+   ```
+   `reset` non toglie solo il webhook: Funnel e `tailscale serve` condividono la stessa configurazione, quindi se usi `tailscale serve` per altri servizi controlla con `tailscale serve status` ed eventualmente riattivali.
+
+Se fermi solo Rasa e lasci acceso il Funnel, l'URL resta raggiungibile ma risponde con un errore, perché dietro non c'è più nessun servizio. Telegram intanto conserva i messaggi non consegnati per un massimo di 24 ore e li recapita al riavvio successivo.
+
 ## Test
 ```bash
 cd 3_RASA_CHATBOT/codice
-.venv/bin/python -m pytest tests                          # logica: budget, rate limit, cura, form
+.venv/bin/python -m pytest tests                          # logica: budget, rate limit, cura, form, filtro Telegram
 .venv/bin/rasa data validate                              # coerenza dei dati di training
 .venv/bin/rasa test nlu --nlu tests/test_nlu_it.yml --out results/nlu_it
 .venv/bin/rasa test nlu --nlu tests/test_nlu_en.yml --out results/nlu_en
@@ -60,6 +102,8 @@ Nessuno di questi test fa chiamate API reali. `DIETClassifier` e `TEDPolicy` usa
 ```
 codice/
   config.yml, domain.yml, endpoints.yml, credentials.yml
+  credentials_telegram.yml   solo il canale Telegram privato
+  canali/telegram_privato.py connettore Telegram con lista di utenti ammessi
   data/nlu.yml               esempi IT+EN e sinonimi
   data/lookups/              razze di cani e gatti con sinonimi italiani (scritte a mano)
   data/rules.yml, data/stories.yml

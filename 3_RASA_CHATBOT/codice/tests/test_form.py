@@ -145,3 +145,35 @@ def test_saluto_ciao_finale_diventa_congedo():
     t.events = [{"event": "user", "text": "parlami del beagle"}, {"event": "user", "text": "ciao"}]
     _, msgs = run(A.ActionSaluta(), t)
     assert "a presto" in msgs[0]["text"]
+
+
+# --- action_fallback come fallback di dialogo (core_fallback_action_name) ----
+
+def fallback(t):
+    d = CollectingDispatcher()
+    eventi = A.ActionFallback().run(d, t, {})
+    return [e["event"] for e in eventi], d.messages
+
+
+def test_fallback_di_dialogo_nel_form_annulla_il_messaggio_e_ripete_la_domanda():
+    # caso del circuit breaker: il form chiede la specie e l'utente risponde altro
+    eventi, msgs = fallback(tracker("e il persiano?", "informa", [("razza", "persiano")],
+                                    {"razza_1": "Spynx", "requested_slot": "specie_1"}))
+    assert eventi[0] == "rewind"                      # UserUtteranceReverted, prima dello SlotSet
+    assert eventi[1:] == ["slot"]
+    assert msgs[-1]["response"] == "utter_ask_specie_1"
+
+
+def test_fallback_di_dialogo_fuori_dal_form_annulla_il_messaggio():
+    t = tracker("boh il beagle", "info_razza", [("razza", "beagle")])
+    t.active_loop = {}
+    eventi, msgs = fallback(t)
+    assert eventi[0] == "rewind"
+    assert msgs[0]["buttons"]                         # suggerisce info / cura sulla razza
+
+
+@pytest.mark.parametrize("intent", ["nlu_fallback", "fuori_tema"])
+def test_fallback_da_regola_non_annulla_il_messaggio(intent):
+    # qui la regola prosegue da sola (action_listen o di nuovo il form)
+    eventi, _ = fallback(tracker("asdf", intent, slot={"requested_slot": "razza_2"}))
+    assert "rewind" not in eventi
