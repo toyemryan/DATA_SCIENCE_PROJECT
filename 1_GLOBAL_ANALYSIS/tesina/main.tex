@@ -1321,6 +1321,495 @@ Per migliorare i risultati sarebbe necessario arricchire il dataset con variabil
 % ==================== CAPITOLO 4 - CLUSTERING ====================
 \chapter{CLUSTERING}
 
+\label{cap:clustering}
+
+\subsection{Introduzione}
+\label{sec:cl-intro}
+Il clustering è una tecnica di apprendimento non supervisionato: non esiste una risposta «giusta» con cui confrontare i risultati, e il valore dell'analisi dipende dalle scelte compiute (che cosa raggruppare, con quali variabili, in quanti gruppi) e da come queste vengono giustificate e verificate. In questo capitolo il clustering è applicato al dataset descritto nel Capitolo~1.
+
+\subsubsection{Obiettivi}
+Le analisi si articolano su due livelli, tra loro complementari:
+\begin{itemize}
+  \item \textbf{Clustering delle giornate} (coppie stazione--giorno): individuare i tipi di giornata che si ripresentano nei dati, distinguendo per esempio le giornate pulite da quelle con particolato grossolano o con inquinamento di tipo invernale. Si usano K-means (Sezione~\ref{sec:cl-kmeans}) e DBSCAN (Sezione~\ref{sec:cl-dbscan}); quest'ultimo serve anche a isolare episodi eccezionali e anomalie di misura.
+  \item \textbf{Clustering delle stazioni}: individuare tipologie di stazione con comportamento simile (livelli, stagionalità, ciclo settimanale e giornaliero), con il clustering gerarchico di Ward e con K-means (Sezione~\ref{sec:cl-stazioni}). Il risultato è confrontato con la classifica delle stazioni della Sezione~2.5.
+\end{itemize}
+Le due analisi si controllano a vicenda: i tipi di giornata permettono di descrivere ogni stazione come una combinazione di giornate di tipo diverso.
+
+\subsubsection{Librerie utilizzate}
+\begin{itemize}
+  \item pandas e NumPy: lettura del dataset (formato Parquet, tramite pyarrow), medie giornaliere e costruzione delle feature;
+  \item scikit-learn: StandardScaler, PCA, t-SNE, K-means, DBSCAN e le metriche silhouette, Calinski--Harabasz, Davies--Bouldin e Adjusted Rand Index (ARI);
+  \item SciPy: clustering gerarchico (linkage e dendrogramma);
+  \item Matplotlib: grafici.
+\end{itemize}
+
+\subsection{Preparazione dei dati per il clustering}
+\label{sec:cl-etl}
+
+\subsubsection{Dati di partenza e giornate valide}
+Il punto di partenza è il dataset finale del Capitolo~1 (Sezione~1.4.7): 4.770.326 misure orarie di 36 stazioni, dal 20/03/2023 al 26/10/2026. Come nel Capitolo~2 (Sezione~2.1.2), la media giornaliera di un inquinante in una stazione è considerata valida se si basa su almeno 18 ore valide; si ottengono 191.170 medie giornaliere, esattamente il totale della Tabella~2.1. Il particolato è trattato solo a scala giornaliera (Sezione~1.4.6); il profilo orario è calcolato soltanto per i gas.
+
+Per il clustering delle giornate si usano le coppie (stazione, giorno) in cui NO$_2$, PM10 e PM2,5 sono tutti validi: sono 32.310 giornate di 34 stazioni (Torre Annunziata e Ariano Irpino non misurano il particolato). Il numero di giornate per stazione ha mediana 1.026 e massimo 1.125; fanno eccezione Salerno SA23 (2 giornate complete), Napoli NA08 (144) e Pozzuoli (576), che hanno molti meno dati e non vanno interpretate singolarmente.
+
+Sono state escluse cinque giornate della stazione IT1486A (Caserta CE51), tra il 31/08 e il 27/09/2024, con PM10 giornaliero tra 1.596 e 2.453~\ugm{} e PM2,5 di soli 1--2~\ugm{}: sono i valori anomali segnalati nelle Sezioni~1.4.5 e~2.5, probabilmente dovuti a un malfunzionamento dello strumento. Restano nel dataset del Capitolo~1, ma qui dominerebbero le distanze tra i punti. La soglia di 1.000~\ugm{} le separa nettamente dagli episodi reali, in cui la media giornaliera resta sotto i 600~\ugm{}.
+
+\subsubsection{Scelta e trasformazione delle feature}
+Ogni giornata è descritta da tre variabili: $\log(1+\text{NO}_2)$, $\log(1+\text{PM10})$ e il rapporto PM2,5/PM10. La scelta deriva dalla matrice di correlazione di Spearman (Tabella~\ref{tab:cl-spearman}): PM10 e PM2,5 hanno correlazione 0,84 (in linea con la Sezione~2.7) e, secondo la regola $|r|>0{,}8$, due variabili così correlate portano quasi la stessa informazione e pesano due volte nelle distanze. Si mantiene quindi il PM10, a cui si riferiscono i limiti normativi, e si sostituisce il PM2,5 con la frazione fine PM2,5/PM10, che ha correlazione $-0{,}08$ con il PM10 e distingue il particolato di combustione (rapporto alto) da quello grossolano (rapporto basso, Sezione~2.4.2). Per NO$_2$ e PM10, che hanno distribuzioni asimmetriche, si usa la trasformazione $\log(1+x)$, come nel Capitolo~5. Le tre variabili sono infine standardizzate con StandardScaler, $z=(x-\mu)/\sigma$, perché le distanze non dipendano dall'unità di misura.
+
+\begin{table}[H]
+\centering\small
+\caption{Correlazione di Spearman tra le variabili candidate per il clustering delle giornate.}
+\label{tab:cl-spearman}
+\begin{tabular}{lcccc}
+\toprule
+ & NO$_2$ & PM10 & PM2,5 & PM2,5/PM10 \\
+\midrule
+NO$_2$ & 1,00 & 0,43 & 0,49 & 0,21 \\
+PM10 & 0,43 & 1,00 & 0,84 & -0,08 \\
+PM2,5 & 0,49 & 0,84 & 1,00 & 0,40 \\
+PM2,5/PM10 & 0,21 & -0,08 & 0,40 & 1,00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{NOTA:} O$_3$, CO, benzene e SO$_2$ non entrano nel clustering perché sono misurati in sole 19, 20, 23 e 13 stazioni (Tabella~1.7): usarli ridurrebbe drasticamente le giornate disponibili. Sono usati \emph{dopo} il clustering come variabili illustrative: non influenzano i gruppi, e permettono quindi di verificare se i gruppi trovati hanno un significato fisico.
+
+\subsubsection{Riduzione di dimensionalità}
+Con sole tre variabili non c'è un problema di curse of dimensionality e non è necessario ridurre lo spazio per raggruppare. La PCA è comunque utile per visualizzare: PC1 spiega il 48\% della varianza, PC2 il 35\% e PC3 il 17\%, quindi le prime due componenti ne spiegano l'83\% e il piano PC1--PC2 rappresenta bene i dati (Figura~\ref{fig:cl-pca}). Per una visualizzazione non lineare si usa anche t-SNE (perplexity 40, random\_state 42), calcolato su un campione casuale di 4.000 giornate perché troppo oneroso sull'intero insieme.
+
+\textbf{IMPORTANTE:} i cluster non sono calcolati sulle coordinate t-SNE, che non conservano le distanze globali e non sono invertibili, ma nello spazio standardizzato delle tre variabili; t-SNE serve solo a rappresentarli.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{G2_pca_kmeans.png}
+  \caption{PCA delle tre feature: varianza cumulata (a sinistra) e giornate nel piano PC1--PC2, colorate secondo il K-means con $k=4$ (a destra, campione di 4.000 giornate).}
+  \label{fig:cl-pca}
+\end{figure}
+
+\subsection{K-means: i tipi di giornata}
+\label{sec:cl-kmeans}
+Il K-means divide i dati in $k$ gruppi minimizzando la WCSS (Within-Cluster Sum of Squares), cioè la somma dei quadrati delle distanze di ogni punto dal centroide del suo cluster. L'algoritmo alterna l'assegnazione di ogni punto al centroide più vicino e il ricalcolo dei centroidi. Il numero $k$ va fissato a priori; si assumono gruppi di forma sferica e di dimensioni simili, e il metodo è sensibile alla scala delle variabili e agli outlier, da cui le trasformazioni della Sezione~\ref{sec:cl-etl}.
+
+\subsubsection{Scelta di $k$}
+Sono stati addestrati modelli con $k$ da 2 a 10 (inizializzazione k-means++, n\_init $=20$, random\_state $=42$). Per ciascuno sono stati calcolati: la WCSS (metodo del gomito); la silhouette media, su un campione casuale di 8.000 giornate perché il calcolo completo ha costo quadratico; gli indici di Calinski--Harabasz (più alto è meglio) e di Davies--Bouldin (più basso è meglio); la stabilità, cioè l'ARI medio tra la partizione ottenuta su tutte le giornate e quelle ottenute su 20 sottocampioni casuali dell'80\% (Tabella~\ref{tab:cl-km-k} e Figura~\ref{fig:cl-km-k}).
+
+\begin{table}[H]
+\centering\small
+\caption{Indici di valutazione del K-means sulle giornate al variare di $k$ (in grassetto il valore scelto).}
+\label{tab:cl-km-k}
+\begin{tabular}{cccccc}
+\toprule
+$k$ & WCSS & Silhouette & Calinski--Harabasz & Davies--Bouldin & Stabilità (ARI) \\
+\midrule
+2 & 68.390 & 0,272 & 13.483 & 1,372 & 0,984 \\
+3 & 54.068 & 0,262 & 12.806 & 1,196 & 0,944 \\
+\textbf{4} & \textbf{45.224} & \textbf{0,258} & \textbf{12.312} & \textbf{1,180} & \textbf{0,978} \\
+5 & 40.060 & 0,240 & 11.465 & 1,177 & 0,959 \\
+6 & 36.399 & 0,225 & 10.744 & 1,205 & 0,855 \\
+7 & 33.261 & 0,229 & 10.306 & 1,146 & 0,860 \\
+8 & 30.512 & 0,234 & 10.045 & 1,107 & 0,924 \\
+9 & 28.631 & 0,232 & 9.632 & 1,151 & 0,694 \\
+10 & 26.907 & 0,225 & 9.340 & 1,129 & 0,706 \\
+\bottomrule
+\end{tabular}
+\end{table}
+1
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{G1_kmeans_scelta_k.png}
+  \caption{Scelta di $k$ per il K-means sulle giornate: WCSS, silhouette, Calinski--Harabasz, Davies--Bouldin e stabilità.}
+  \label{fig:cl-km-k}
+\end{figure}
+
+Nessun indice indica un valore ottimale di $k$ in modo netto. La WCSS diminuisce con regolarità, senza un vero gomito, e la silhouette è bassa per ogni $k$ (tra 0,22 e 0,27): le giornate non formano gruppi separati ma un continuo, in cui i cluster sono regioni contigue (come mostra la Figura~\ref{fig:cl-tsne}). Tra $k=3$ e $k=6$ la partizione più stabile è quella con $k=4$ (ARI 0,98), che ha anche un indice di Davies--Bouldin (1,18) migliore di quello di $k=3$ (1,20) e una silhouette quasi uguale (0,258 contro 0,262). Si sceglie quindi $k=4$, con n\_init $=50$. Con $k=2$ la silhouette è la più alta (0,272), ma si separano soltanto giornate meno e più inquinate; con $k=4$ si distingue anche la natura del particolato, un'informazione rilevante per l'interpretazione.
+
+\subsubsection{Analisi dei risultati}
+I quattro cluster comprendono 5.203, 10.363, 9.614 e 7.130 giornate (rispettivamente il 16\%, 32\%, 30\% e 22\% del totale) e sono numerati in ordine crescente di NO$_2$ mediano. La Tabella~\ref{tab:cl-km-prof} riporta le mediane delle variabili e la composizione per stagione e giorno della settimana; la Tabella~\ref{tab:cl-km-illus} riporta le variabili illustrative, calcolate sulle sole giornate in cui sono misurate. Le Figure~\ref{fig:cl-km-prof} e~\ref{fig:cl-km-box} mostrano i profili e le distribuzioni.
+
+\begin{table}[H]
+\centering\small
+\caption{Cluster K-means ($k=4$): numero di giornate e di stazioni, mediane di NO$_2$, PM10 e PM2,5 (\ugm{}) e del rapporto PM2,5/PM10, quota di giornate con PM10 sopra 50~\ugm{}, in inverno (dicembre--febbraio), in estate (giugno--agosto) e nel fine settimana.}
+\label{tab:cl-km-prof}
+\resizebox{\textwidth}{!}{\begin{tabular}{lcccccccccc}
+\toprule
+Cluster & Giornate & Stazioni & NO$_2$ & PM10 & PM2,5 & PM2,5/PM10 & PM10$>$50 (\%) & Inverno (\%) & Estate (\%) & Weekend (\%) \\
+\midrule
+1 & 5.203 & 32 & 6,6 & 15,3 & 6,7 & 0,45 & 1 & 12 & 33 & 31 \\
+2 & 10.363 & 33 & 17,7 & 14,5 & 8,8 & 0,61 & 0 & 22 & 22 & 33 \\
+3 & 9.614 & 34 & 23,1 & 29,3 & 12,7 & 0,43 & 12 & 10 & 40 & 23 \\
+4 & 7.130 & 32 & 36,6 & 31,1 & 21,4 & 0,70 & 15 & 44 & 13 & 29 \\
+Tutte & 32.310 & 34 & 20,4 & 21,6 & 11,4 & 0,55 & 7 & 22 & 27 & 29 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Variabili illustrative, non usate nel clustering: mediane per cluster K-means, calcolate sulle sole giornate in cui sono misurate.}
+\label{tab:cl-km-illus}
+\begin{tabular}{lcccc}
+\toprule
+Cluster & O$_3$ (\ugm{}) & CO (mg/m$^3$) & Benzene (\ugm{}) & SO$_2$ (\ugm{}) \\
+\midrule
+1 & 68,4 & 0,31 & 0,36 & 1,89 \\
+2 & 53,3 & 0,39 & 0,68 & 1,64 \\
+3 & 55,9 & 0,42 & 0,70 & 2,33 \\
+4 & 32,8 & 0,69 & 1,60 & 2,92 \\
+Tutte & 54,8 & 0,44 & 0,75 & 2,18 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{G3_kmeans_profili.png}
+  \caption{Profilo dei quattro cluster K-means: mediana di ciascuna variabile in z-score rispetto a tutte le giornate (a sinistra) e composizione di ciascun cluster per mese dell'anno (a destra).}
+  \label{fig:cl-km-prof}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{G4_kmeans_boxplot.png}
+  \caption{Distribuzione di NO$_2$, PM10, PM2,5 e PM2,5/PM10 nei quattro cluster (valori anomali non mostrati).}
+  \label{fig:cl-km-box}
+\end{figure}
+
+I quattro cluster si interpretano come altrettanti tipi di giornata:
+\begin{itemize}
+  \item \textbf{Tipo 1, giornate pulite di fondo} (16\%): NO$_2$ mediano di 6,6~\ugm{}, il più basso, e ozono più alto (68,4~\ugm{}); il PM10 supera i 50~\ugm{} solo nell'1\% delle giornate. È il tipo prevalente nelle stazioni rurali e collinari: 95\% delle giornate a Ottati Alburni, 54\% a Benevento e Solofra Zona Industriale, 49\% a Napoli Parco Virgiliano.
+  \item \textbf{Tipo 2, giornate urbane ordinarie} (32\%): NO$_2$ di 17,7~\ugm{}, PM10 di 14,5~\ugm{}, nessun superamento del limite giornaliero e rapporto PM2,5/PM10 di 0,61, quindi con prevalenza della frazione fine. Le stagioni sono equilibrate. Prevale nelle stazioni di città medie e di fondo urbano: Polla (68\%), Avellino Scuola Alighieri (62\%), Napoli Osservatorio Astronomico (52\%), Cava dei Tirreni (51\%).
+  \item \textbf{Tipo 3, giornate con particolato grossolano} (30\%): PM10 di 29,3~\ugm{} ma PM2,5 di soli 12,7~\ugm{}, con il rapporto più basso (0,43); il PM10 supera i 50~\ugm{} nel 12\% delle giornate. Il 40\% cade in estate e solo il 10\% in inverno, e ha la quota minore di fine settimana (23\%). È coerente con il massimo estivo del PM10 descritto nella Sezione~2.4.2 (risospensione, polveri minerali, intrusioni sahariane) ed è il tipo prevalente a Caserta CE52 (76\%) e ad Acerra Zona Industriale (75\%), il che suggerisce anche sorgenti locali di particolato grossolano.
+  \item \textbf{Tipo 4, giornate invernali con inquinamento da combustione e traffico} (22\%): NO$_2$ di 36,6~\ugm{}, PM2,5 di 21,4~\ugm{} e rapporto PM2,5/PM10 di 0,71; il 44\% cade in inverno e il 13\% in estate, e il PM10 supera i 50~\ugm{} nel 15\% delle giornate. È il tipo prevalente a Napoli: 59\% delle giornate a NA07, 50\% a NA09, 46\% a NA06.
+\end{itemize}
+
+Le variabili illustrative confermano che i gruppi hanno senso fisico, pur non essendo state usate per costruirli: l'ozono è massimo nel tipo 1 (68,4~\ugm{}) e minimo nel tipo 4 (32,8~\ugm{}), come atteso dall'opposizione tra O$_3$ e NO$_2$ (Sezione~2.4.2), mentre CO e benzene, traccianti di combustione e traffico, sono massimi nel tipo 4 (0,69~mg/m$^3$ e 1,60~\ugm{}, da 1,6 a 4,4 volte i valori degli altri tipi). Inoltre i tipi 3 e 4 rispecchiano i due massimi stagionali del PM10 (estivo grossolano, invernale fine): contengono insieme il 98\% delle 2.265 giornate con PM10 superiore a 50~\ugm{} (52\% nel tipo 3 e 46\% nel tipo 4).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\textwidth]{G5_kmeans_silhouette.png}
+  \caption{Grafico della silhouette per i quattro cluster K-means (campione di 5.000 giornate).}
+  \label{fig:cl-km-sil}
+\end{figure}
+
+La silhouette media è 0,26 (Figura~\ref{fig:cl-km-sil}): la struttura è debole e molte giornate si trovano al confine tra due cluster, come atteso per un continuo. I quattro tipi vanno quindi letti come «tipi prevalenti» utili a sintetizzare e descrivere i dati, non come classi naturali nettamente separate. La composizione per stazione dei tipi di giornata è riportata in Figura~\ref{fig:cl-mix}: la stessa stazione ospita giornate di tipi diversi, e le stazioni si differenziano per la quota di ciascun tipo.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{G10_kmeans_tipi_per_stazione.png}
+  \caption{Quota di giornate di ciascun tipo (K-means, $k=4$) per stazione, per le stazioni con almeno 100 giornate complete.}
+  \label{fig:cl-mix}
+\end{figure}
+
+\subsection{DBSCAN: episodi e anomalie}
+\label{sec:cl-dbscan}
+DBSCAN individua i cluster come regioni dense di punti, separate da regioni a bassa densità. Ha due parametri: il raggio $\varepsilon$ e il numero minimo di punti minPts entro quel raggio. Non richiede di fissare il numero di cluster ed etichetta come rumore i punti isolati, ed è quindi adatto a individuare outlier.
+
+\subsubsection{Scelta dei parametri}
+Come punto di partenza per minPts si usa la regola $2\times$ numero di feature $=6$; si sono provati minPts $=4,6,8,10$. Per ciascun valore il grafico delle $k$-distanze (distanza di ogni punto dal $k$-esimo vicino, con $k=$ minPts) suggerisce il valore di $\varepsilon$ in corrispondenza del gomito (Figura~\ref{fig:cl-db-par}). Poiché l'esito dipende molto da $\varepsilon$, per ogni minPts sono stati provati otto valori di $\varepsilon$, scelti tra l'80° e il 99° percentile della curva delle $k$-distanze, e per ciascuna combinazione sono stati calcolati il numero di cluster, la quota di rumore e la silhouette (esclusi i punti di rumore). La Tabella~\ref{tab:cl-db-gr} riporta le combinazioni per minPts $=6$ e $10$. Si è scelta la combinazione con silhouette massima tra quelle con 2--10 cluster e al più il 10\% di rumore: $\varepsilon=0{,}427$ e minPts $=10$ (3 cluster, 1,4\% di rumore).
+
+\begin{table}[H]
+\centering\small
+\caption{Esito di DBSCAN per diverse combinazioni di minPts e $\varepsilon$ (silhouette calcolata senza i punti di rumore; in grassetto la combinazione scelta).}
+\label{tab:cl-db-gr}
+\begin{tabular}{ccccc}
+\toprule
+minPts & $\varepsilon$ & Cluster & Rumore (\%) & Silhouette \\
+\midrule
+6 & 0,166 & 85 & 13,9 & -0,406 \\
+6 & 0,189 & 52 & 10,2 & -0,308 \\
+6 & 0,225 & 26 & 6,7 & -0,088 \\
+6 & 0,259 & 22 & 4,4 & -0,052 \\
+6 & 0,294 & 23 & 2,8 & 0,044 \\
+6 & 0,350 & 8 & 1,7 & 0,347 \\
+6 & 0,403 & 7 & 1,1 & 0,315 \\
+6 & 0,525 & 2 & 0,6 & 0,489 \\
+10 & 0,203 & 22 & 13,3 & -0,133 \\
+10 & 0,231 & 12 & 9,7 & 0,067 \\
+10 & 0,274 & 5 & 6,3 & 0,184 \\
+10 & 0,317 & 6 & 4,0 & 0,214 \\
+10 & 0,360 & 3 & 2,6 & 0,224 \\
+\textbf{10} & \textbf{0,427} & \textbf{3} & \textbf{1,4} & \textbf{0,507} \\
+10 & 0,492 & 3 & 1,0 & 0,428 \\
+10 & 0,637 & 1 & 0,5 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{G6_dbscan_parametri.png}
+  \caption{DBSCAN: grafico delle $k$-distanze (la linea tratteggiata indica $\varepsilon$ scelto), silhouette e quota di rumore al variare di $\varepsilon$ per diversi minPts.}
+  \label{fig:cl-db-par}
+\end{figure}
+
+\textbf{NOTA:} la silhouette più alta si ottiene isolando pochi punti estremi in micro-cluster lontani dal resto: è un criterio che premia la separazione, non l'utilità dei gruppi. Per questo l'analisi dei risultati si concentra sul rumore e sui micro-cluster.
+
+\subsubsection{Analisi dei risultati}
+Il risultato è un cluster denso che contiene quasi tutte le giornate (31.820, il 98,5\%), due micro-cluster di 15 e 14 giornate e 461 giornate di rumore (1,4\%) (Tabella~\ref{tab:cl-db-cl} e Figura~\ref{fig:cl-tsne}). DBSCAN non vede quindi sottogruppi nel continuo delle giornate ordinarie, e l'accordo con il K-means è nullo (ARI $=0{,}00$): i due algoritmi rispondono a domande diverse. Qui DBSCAN funziona più come rilevatore di anomalie che come strumento di partizione.
+
+\begin{table}[H]
+\centering\small
+\caption{Cluster individuati da DBSCAN ($\varepsilon=0{,}427$, minPts $=10$): numero di giornate e di stazioni, mediane di NO$_2$, PM10 e PM2,5 (\ugm{}) e del rapporto PM2,5/PM10, quota di giornate con PM10 sopra 50~\ugm{}.}
+\label{tab:cl-db-cl}
+\resizebox{\textwidth}{!}{\begin{tabular}{lccccccc}
+\toprule
+Cluster & Giornate & Stazioni & NO$_2$ & PM10 & PM2,5 & PM2,5/PM10 & PM10$>$50 (\%) \\
+\midrule
+3 (cluster denso) & 31.820 & 34 & 20,6 & 21,7 & 11,4 & 0,55 & 7 \\
+2 (episodio) & 15 & 9 & 8,4 & 162,9 & 47,0 & 0,28 & 100 \\
+1 (PM2,5 nullo) & 14 & 2 & 2,0 & 6,9 & 0,0 & 0,00 & 0 \\
+Rumore & 461 & 30 & 6,1 & 9,8 & 5,2 & 0,50 & 25 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{G7_tsne_kmeans_dbscan.png}
+  \caption{Rappresentazione t-SNE (campione di 4.000 giornate, solo a scopo di visualizzazione) con i cluster del K-means (a sinistra) e di DBSCAN (a destra, i punti di rumore sono le croci nere).}
+  \label{fig:cl-tsne}
+\end{figure}
+
+I micro-cluster e il rumore hanno un'interpretazione chiara:
+\begin{itemize}
+  \item \textbf{Cluster 2 (15 giornate)}: PM10 mediano di 163~\ugm{}, contro i 22 del cluster denso. Quattordici giornate sono quelle del 31/03 e dell'01/04/2024 (sette stazioni ciascuna) e una è del 15/03/2025 a Solofra: è l'episodio regionale della Sezione~2.6.2, compatibile con un'intrusione di polveri sahariane.
+  \item \textbf{Cluster 1 (14 giornate)}: tredici giornate di Ottati Alburni e una di Napoli Parco Virgiliano con PM2,5 giornaliero nullo (o quasi) e NO$_2$ di circa 2~\ugm{}. Un PM2,5 pari a zero con PM10 di 5--9~\ugm{} è più probabilmente un valore sotto il limite di rilevabilità o un artefatto di misura che una condizione atmosferica.
+  \item \textbf{Rumore (461 giornate)}: la Tabella~\ref{tab:cl-db-ru} ne descrive la composizione e la Tabella~\ref{tab:cl-db-date} le date con più stazioni coinvolte. Comprende gli episodi acuti (115 giornate con PM10 sopra i 50~\ugm{}: Capodanno 2025 con 16 stazioni e PM10 fino a 352~\ugm{}, i giorni del 31/03--01/04/2024, il 20--21/06/2024 con NO$_2$ fino a 112~\ugm{}, Capodanno 2026), le giornate molto pulite (173 con NO$_2$ sotto i 3~\ugm{}, 119 delle quali a Ottati Alburni, e 152 con PM10 sotto i 5~\ugm{}, concentrate a Ottati Alburni, Napoli Parco Virgiliano e Battipaglia Parco Fiume, le stazioni con le concentrazioni più basse) e incoerenze di misura (69 giornate con PM2,5 nullo e 96 con PM2,5 maggiore del PM10, fisicamente impossibile).
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\caption{Composizione delle 461 giornate di rumore di DBSCAN (le categorie si sovrappongono).}
+\label{tab:cl-db-ru}
+\begin{tabular}{lcc}
+\toprule
+Caratteristica & Giornate & Quota (\%) \\
+\midrule
+PM10 $>$ 50~\ugm{} (episodi acuti) & 115 & 25 \\
+NO$_2$ $<$ 3~\ugm{} (aria molto pulita) & 173 & 38 \\
+PM10 $<$ 5~\ugm{} & 152 & 33 \\
+PM2,5 $=0$ & 69 & 15 \\
+PM2,5 $>$ PM10 (incoerenza) & 96 & 21 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Date con più stazioni classificate come rumore da DBSCAN.}
+\label{tab:cl-db-date}
+\begin{tabular}{lccc}
+\toprule
+Data & Stazioni & PM10 massimo (\ugm{}) & NO$_2$ massimo (\ugm{}) \\
+\midrule
+01/01/2025 & 16 & 352 & 64 \\
+31/03/2024 & 12 & 260 & 36 \\
+01/04/2024 & 9 & 183 & 21 \\
+12/01/2025 & 8 & 7 & 8 \\
+21/06/2024 & 8 & 161 & 96 \\
+02/04/2026 & 6 & 6 & 25 \\
+31/03/2026 & 5 & 5 & 19 \\
+01/04/2026 & 5 & 3 & 20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{G8_dbscan_rumore.png}
+  \caption{Giornate classificate come rumore da DBSCAN: PM10 nel tempo (a sinistra) e stazioni con più giornate di rumore (a destra).}
+  \label{fig:cl-db-ru}
+\end{figure}
+
+Le giornate del 31/03--01/04/2024 e di Capodanno non sono quindi un «tipo di giornata» ma eventi eccezionali, che DBSCAN separa e che il K-means assorbe nei tipi 3 e 4. L'analisi è utile anche per la qualità dei dati: le giornate con PM2,5 nullo o maggiore del PM10 sono candidate a essere escluse da analisi successive.
+
+\subsection{Clustering delle stazioni}
+\label{sec:cl-stazioni}
+
+\subsubsection{Costruzione delle feature}
+Per confrontare le stazioni su una base omogenea le feature sono calcolate sullo stesso periodo per tutte, dal 01/04/2023 al 31/03/2025 (731 giorni), il più continuo del dataset (Sezione~1.5). Una stazione è inclusa se ha almeno il 50\% di giorni validi per NO$_2$, PM10 e PM2,5 nella finestra: restano 31 stazioni su 36. Sono escluse Salerno SA23 (IT1041A), Napoli NA08 (IT1495A), Torre Annunziata (IT2217A) e Ariano Irpino (IT2276A), che non misurano il particolato o lo misurano per poco tempo, e Pozzuoli (IT2272A), attiva solo da giugno 2024. Poiché si usano mediane, le giornate anomale di IT1486A non influenzano le feature.
+
+Le undici feature candidate sono descritte nella Tabella~\ref{tab:cl-st-feat}. Le variabili di livello e i rapporti sono trasformati con il logaritmo.
+
+\begin{table}[H]
+\centering\small
+\caption{Feature candidate per il clustering delle stazioni.}
+\label{tab:cl-st-feat}
+\begin{tabular}{lp{0.62\textwidth}}
+\toprule
+Feature & Descrizione \\
+\midrule
+\texttt{no2\_med, pm10\_med, pm25\_med} & mediana delle medie giornaliere di NO$_2$, PM10 e PM2,5 (logaritmo) \\
+\texttt{pm\_rapp} & mediana giornaliera del rapporto PM2,5/PM10 \\
+\texttt{pm10\_sup} & quota di giorni con PM10 sopra 50~\ugm{} \\
+\texttt{no2\_inv\_est, pm25\_inv\_est} & rapporto tra la mediana invernale (dicembre--febbraio) e quella estiva (giugno--agosto) di NO$_2$ e PM2,5 (logaritmo) \\
+\texttt{no2\_weekend} & rapporto tra la mediana dell'NO$_2$ nei fine settimana e nei giorni feriali (logaritmo) \\
+\texttt{no2\_notte, no2\_mattina, no2\_sera} & forma del profilo orario dell'NO$_2$: media nelle fasce 1--5, 6--9 e 17--21 divisa per la media giornaliera (ore UTC+1 del dataset) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La Figura~\ref{fig:cl-st-corr} mostra la correlazione di Spearman tra le feature. L'unica coppia con $|\rho|>0{,}8$ è il PM10 mediano con la quota di giorni sopra i 50~\ugm{} (0,82): si elimina il PM10 mediano, e il livello del PM10 resta rappresentato dalla quota di superamenti. Restano dieci feature, standardizzate con StandardScaler. Con 31 stazioni e dieci feature si applica la PCA, mantenendo la parte di varianza compresa tra il 75\% e il 95\% indicata nelle lezioni: sei componenti ne spiegano il 94\% (31\%, 21\%, 14\%, 11\%, 9\% e 7\%) e il clustering è fatto in questo spazio.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{S1_correlazione.png}
+  \caption{Correlazione di Spearman tra le feature candidate delle stazioni.}
+  \label{fig:cl-st-corr}
+\end{figure}
+
+\subsubsection{Scelta del metodo e di $k$}
+Con soli 31 oggetti sono adatti il clustering gerarchico di Ward, che permette di leggere la struttura a più livelli nel dendrogramma, e il K-means. DBSCAN non è adatto: con minPts $=2\times 10=20$ ogni cluster dovrebbe contenere almeno venti stazioni, cioè quasi tutte. Gli indici sono riportati in Tabella~\ref{tab:cl-st-k}.
+
+\begin{table}[H]
+\centering\small
+\caption{Indici di valutazione del K-means nello spazio PCA delle stazioni al variare di $k$ (in grassetto il valore scelto).}
+\label{tab:cl-st-k}
+\begin{tabular}{cccccc}
+\toprule
+$k$ & WCSS & Silhouette & Calinski--Harabasz & Davies--Bouldin & Stabilità (ARI) \\
+\midrule
+2 & 228,4 & 0,427 & 7,93 & 0,862 & 0,564 \\
+3 & 178,4 & 0,217 & 8,83 & 1,253 & 0,663 \\
+\textbf{4} & \textbf{142,0} & \textbf{0,217} & \textbf{9,43} & \textbf{1,303} & \textbf{0,801} \\
+5 & 123,5 & 0,217 & 8,80 & 1,204 & 0,721 \\
+6 & 103,7 & 0,237 & 9,02 & 0,981 & 0,744 \\
+7 & 91,8 & 0,232 & 8,67 & 0,895 & 0,662 \\
+8 & 82,5 & 0,221 & 8,30 & 0,877 & 0,646 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Con $k=2$ la silhouette è la più alta (0,43), ma si separano solo due stazioni dalle altre 29 e la stabilità è la più bassa (0,56). Per $k\ge 3$ la silhouette è debole (0,22--0,24): le stazioni formano un gradiente più che gruppi netti. La partizione più stabile tra $k=3$ e $k=6$ è quella con $k=4$ (ARI 0,80), che ha anche il massimo indice di Calinski--Harabasz (9,43) e quattro gruppi di dimensioni (2, 9, 12 e 8 stazioni). Si sceglie $k=4$. Il clustering di Ward e il K-means nello spazio PCA concordano (ARI $=0{,}89$); i risultati riportati sono quelli di Ward (dendrogramma in Figura~\ref{fig:cl-st-den}), con i gruppi numerati in ordine crescente di NO$_2$ mediano.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{S3_dendrogramma.png}
+  \caption{Dendrogramma di Ward delle 31 stazioni; la linea tratteggiata indica il taglio a quattro gruppi.}
+  \label{fig:cl-st-den}
+\end{figure}
+
+\subsubsection{Analisi dei risultati}
+Le Tabelle~\ref{tab:cl-st-p1} e~\ref{tab:cl-st-p2} riportano le mediane delle feature originali e delle variabili illustrative per gruppo; le Figure~\ref{fig:cl-st-pca} e~\ref{fig:cl-st-prof} mostrano le stazioni nel piano delle prime due componenti e i profili dei gruppi.
+
+\begin{table}[H]
+\centering\small
+\caption{Gruppi di stazioni: mediane dei livelli di NO$_2$, PM10 e PM2,5 (\ugm{}), del rapporto PM2,5/PM10 e della quota di giorni con PM10 sopra 50~\ugm{}.}
+\label{tab:cl-st-p1}
+\begin{tabular}{lcccccc}
+\toprule
+Gruppo & Stazioni & NO$_2$ & PM10 & PM2,5 & PM2,5/PM10 & PM10$>$50 (\%) \\
+\midrule
+1 & 2 & 5,0 & 18,1 & 6,5 & 0,34 & 6 \\
+2 & 9 & 14,7 & 19,0 & 11,4 & 0,59 & 4 \\
+3 & 12 & 22,1 & 21,3 & 11,1 & 0,54 & 5 \\
+4 & 8 & 26,5 & 28,1 & 14,5 & 0,56 & 13 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Gruppi di stazioni: rapporti stagionale (inverno/estate) e settimanale (fine settimana/feriali), forma del profilo orario dell'NO$_2$ (rapporto con la media giornaliera) e variabili illustrative (mediane; O$_3$, benzene e SO$_2$ in \ugm{}, CO in mg/m$^3$).}
+\label{tab:cl-st-p2}
+\resizebox{\textwidth}{!}{\begin{tabular}{lcccccccccc}
+\toprule
+Gruppo & NO$_2$ inv/est & PM2,5 inv/est & NO$_2$ weekend & Notte & Mattina & Sera & O$_3$ & CO & Benzene & SO$_2$ \\
+\midrule
+1 & 1,06 & 0,62 & 0,97 & 0,94 & 1,17 & 1,02 & 77,7 & 0,35 & 0,49 & 1,94 \\
+2 & 1,67 & 1,51 & 0,91 & 0,63 & 1,14 & 1,43 & 53,6 & 0,43 & 0,68 & 1,75 \\
+3 & 1,30 & 1,12 & 0,92 & 0,78 & 1,17 & 1,23 & 54,4 & 0,44 & 0,73 & 2,45 \\
+4 & 1,74 & 1,83 & 0,91 & 0,92 & 1,14 & 1,28 & 48,1 & 0,43 & 1,03 & 1,97 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{S4_pca_stazioni.png}
+  \caption{Stazioni nel piano delle prime due componenti principali, colorate secondo il gruppo di Ward.}
+  \label{fig:cl-st-pca}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{S5_profili_stazioni.png}
+  \caption{Profilo dei quattro gruppi di stazioni: centroidi in z-score delle feature (a sinistra) e profilo orario medio dell'NO$_2$ (a destra, banda tra primo e terzo quartile).}
+  \label{fig:cl-st-prof}
+\end{figure}
+
+I gruppi sono:
+\begin{itemize}
+  \item \textbf{Gruppo 1} (2 stazioni): Ottati - Alburni (IT2283A), Napoli parco Virgiliano (IT2277A).
+  \item \textbf{Gruppo 2} (9 stazioni): Benevento Zona Industriale (IT2215A), Solofra Zona Industriale (IT2210A), Benevento Campo Sportivo (IT2228A), Battipaglia - Parco Fiume (IT2268A), AV41 Scuola V Circolo (IT0936A), CE51 Istituto Manzoni (IT1486A), Cava Dei Tirreni - Stadio (IT2213A), BN32 Via Mustilli (IT0934A), Avellino - Scuola Alighieri (IT2227A).
+  \item \textbf{Gruppo 3} (12 stazioni): San Felice a Cancello Complesso scolastico (IT2218A), Portici parco Reggia (IT2270A), NA01 Osservatorio Astronomico (IT1497A), CE52 Scuola De Amicis (IT1487A), Nocera Inferiore scuola Solimene (IT2214A), Napoli via Epomeo (IT2221A), Polla Area tritovagliatore (IT2273A), CE54 Scuola Settembrini (IT1488A), SA22 Ospedale via Vernieri (IT1504A), NA02 Ospedale Santobono (IT1496A), NA06 Museo Nazionale (IT0898A), NA07 Ente Ferrovie (IT1491A).
+  \item \textbf{Gruppo 4} (8 stazioni): Pomigliano d'Arco Area ASI (IT2226A), Casoria Scuola Palizzi (IT2216A), San Vitaliano Scuola Elementare Marconi (IT2212A), Acerra scuola Caporale (IT2219A), Aversa scuola Cirillo (IT2271A), Volla via Filichito (IT2223A), NA09 I.T.I.S. Argine (IT1493A), Acerra Zona Industriale (IT2211A).
+\end{itemize}
+
+Interpretazione dei gruppi:
+\begin{itemize}
+  \item \textbf{Gruppo 1, fondo rurale e collinare}: NO$_2$ di 5,0~\ugm{}, ozono di 77,7~\ugm{} (il più alto) e PM2,5/PM10 di 0,34 (particolato grossolano). L'NO$_2$ non ha stagionalità (rapporto inverno/estate 1,06), il profilo orario è piatto e il PM2,5 è più alto d'estate che d'inverno (0,62): non c'è la firma del traffico e del riscaldamento.
+  \item \textbf{Gruppo 2, città medie e zone industriali minori}: NO$_2$ di 14,7~\ugm{}, stagionalità marcata (NO$_2$ 1,67 e PM2,5 1,51 volte più alti in inverno), picco serale dell'NO$_2$ (1,43 volte la media) e notte molto pulita (0,63).
+  \item \textbf{Gruppo 3, aree urbane di Napoli, Caserta e Salerno}: NO$_2$ di 22,1~\ugm{}, stagionalità più contenuta (1,30), PM2,5/PM10 di 0,54 e notte meno pulita (0,78).
+  \item \textbf{Gruppo 4, area a nord-est di Napoli}: NO$_2$ di 26,6~\ugm{}, PM10 di 28,1~\ugm{}, PM10 sopra i 50~\ugm{} nel 13\% dei giorni (4--6\% negli altri gruppi) e benzene di 1,03~\ugm{}, il più alto; il PM2,5 ha la stagionalità più forte (1,83) e il profilo dell'NO$_2$ è il più piatto (notte 0,92), segno di emissioni diffuse anche di notte. Acerra Zona Industriale è l'estremo del gruppo (NO$_2$ 35,4~\ugm{}, PM10 38,1~\ugm{}, 31\% di giorni sopra i 50~\ugm{}).
+\end{itemize}
+
+Il risultato è coerente con il confronto della Sezione~2.5. Il gruppo 4 coincide con le stazioni più inquinate di quella sezione (Acerra Zona Industriale, San Vitaliano, Acerra Scuola Caporale, Casoria, Aversa e Pomigliano d'Arco) più Napoli NA09 e Volla; Ottati Alburni è nel gruppo 1. Polla, Portici Parco Reggia e Napoli Osservatorio Astronomico, che hanno il PM10 tra i più bassi, finiscono invece nel gruppo 3 perché il loro NO$_2$ è intermedio (18,7--22,4~\ugm{}): il clustering su più variabili distingue le stazioni pulite per ogni inquinante (gruppo 1) da quelle con PM10 basso ma NO$_2$ di tipo urbano.
+
+Le due analisi sono coerenti tra loro (Tabella~\ref{tab:cl-st-mix}): le stazioni del gruppo 1 hanno il 72\% di giornate di tipo 1, quelle del gruppo 4 il 76\% di giornate di tipo 3 e 4, e la quota di giornate di tipo 1 diminuisce regolarmente dal gruppo 1 al gruppo 4 (72\%, 25\%, 9\%, 5\%).
+
+\begin{table}[H]
+\centering\small
+\caption{Quota media di giornate di ciascun tipo (K-means sulle giornate) per gruppo di stazioni.}
+\label{tab:cl-st-mix}
+\begin{tabular}{lcccc}
+\toprule
+Gruppo & Tipo 1 (\%) & Tipo 2 (\%) & Tipo 3 (\%) & Tipo 4 (\%) \\
+\midrule
+1 & 72 & 16 & 11 & 1 \\
+2 & 25 & 42 & 18 & 15 \\
+3 & 9 & 34 & 34 & 23 \\
+4 & 5 & 19 & 42 & 34 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Conclusioni e limiti}
+\label{sec:cl-concl}
+Le analisi di questo capitolo portano alle seguenti conclusioni.
+\begin{itemize}
+  \item Le giornate si dispongono in un continuo, descrivibile con quattro tipi prevalenti: pulite di fondo, urbane ordinarie, con particolato grossolano (tipicamente estive) e invernali con inquinamento da combustione e traffico. I due tipi con particolato elevato contengono il 98\% dei superamenti giornalieri del PM10.
+  \item DBSCAN separa gli episodi eccezionali (Capodanno, 31 marzo--1 aprile 2024), le giornate estremamente pulite di tre stazioni rurali e collinari e alcune incoerenze di misura (PM2,5 nullo o maggiore del PM10).
+  \item Le stazioni si raggruppano in quattro tipologie, dal fondo rurale all'area a nord-est di Napoli, in accordo con la classifica del Capitolo~2 e con la composizione per tipo di giornata.
+\end{itemize}
+
+I principali limiti sono i seguenti.
+\begin{itemize}
+  \item Le silhouette sono basse (0,22--0,27 per le giornate, 0,22--0,24 per le stazioni con $k\ge3$): i gruppi sono utili per descrivere e sintetizzare i dati, non vanno interpretati come classi naturali, e la scelta di $k$ si basa su stabilità e interpretabilità più che su un ottimo netto.
+  \item Il clustering usa solo NO$_2$ e PM10/PM2,5, misurati nella maggior parte delle stazioni; O$_3$, CO, benzene e SO$_2$ (misurati in 13--23 stazioni) sono solo illustrativi. Un'analisi sul sottoinsieme di stazioni che misura anche l'ozono potrebbe separare meglio i tipi di giornata.
+  \item I dati presentano ampie lacune tra aprile e ottobre 2025 (Sezione~2.4.2), per questo le feature delle stazioni sono calcolate su una finestra continua di due anni; i risultati sulle giornate rappresentano in modo non uniforme i mesi.
+  \item La documentazione di ARPAC non specifica se l'orario indichi l'inizio o la fine dell'ora (Sezione~1.4.2): l'incertezza di circa un'ora riguarda le feature sul profilo orario.
+  \item Cinque stazioni hanno pochi dati (SA23, NA08, Pozzuoli, Torre Annunziata, Ariano Irpino): il loro comportamento non è descritto nella parte sulle stazioni.
+\end{itemize}
+
+\subsection{Riproducibilità}
+\label{sec:cl-ripro}
+Lo script va eseguito dalla cartella del clustering, con il dataset finale del Capitolo~1 in \texttt{data/processed}. Il gestore di pacchetti uv crea un ambiente temporaneo con le librerie necessarie. Le fasi possono essere eseguite in sequenza (\texttt{all}) o singolarmente:
+\begin{itemize}
+  \item \texttt{prep}: medie giornaliere valide (almeno 18 ore) e profili orari dei gas (circa 10 secondi);
+  \item \texttt{giornate}: clustering delle giornate con K-means e DBSCAN e relativi grafici;
+  \item \texttt{stazioni}: clustering delle stazioni con Ward e K-means e relativi grafici.
+\end{itemize}
+\begin{verbatim}
+uv run --python 3.12 --with pandas --with pyarrow --with scikit-learn \
+       --with scipy --with matplotlib python codice/clustering_aria.py \
+       [prep | giornate | stazioni | all] \
+       --parquet data/processed/aria_campania_orario.parquet \
+       --out risultati_clustering
+\end{verbatim}
+L'intera procedura richiede circa due minuti e riproduce i risultati riportati in questo capitolo (il seme casuale è fissato a 42). Lo script scrive nella cartella \texttt{risultati\_clustering} le figure, le tabelle in formato CSV e il file \texttt{clustering\_results.md}, che raccoglie tutti i numeri citati.
+
+
 % ==================== CAPITOLO 5 - FORECASTING ====================
 \chapter{FORECASTING}
 \label{cap:forecasting}
