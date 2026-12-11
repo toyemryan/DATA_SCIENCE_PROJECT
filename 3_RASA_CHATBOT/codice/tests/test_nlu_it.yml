@@ -1,0 +1,67 @@
+version: "3.1"
+nlu:
+- intent: saluto
+  examples: |
+    - ciao a te
+    - buongiorno bot
+    - salve!
+- intent: congedo
+  examples: |
+    - a presto, ciao
+    - arrivederci e grazie
+    - ci sentiamo
+- intent: ringraziamento
+  examples: |
+    - grazie davvero
+    - ti ringrazio molto
+    - ottimo grazie
+- intent: aiuto
+  examples: |
+    - cosa posso chiederti?
+    - come mi puoi aiutare?
+    - quali domande sai gestire
+- intent: annulla
+  examples: |
+    - annulla tutto
+    - lascia perdere il confronto
+    - non mi interessa più
+- intent: fuori_tema
+  examples: |
+    - chi ha scritto la divina commedia?
+    - che tempo farà domani?
+    - consigliami un ristorante
+- intent: info_razza
+  examples: |
+    - parlami del [dalmata](razza)
+    - quanto [vive](caratteristica) un [beagle](razza)?
+    - informazioni sul [gatto](animale) [persiano](razza)
+    - il [chihuahua](razza) [abbaia](caratteristica) tanto?
+    - com'è il [samoiedo](razza)?
+- intent: cura_razza
+  examples: |
+    - come si cura un [labrador](razza)?
+    - di cosa ha bisogno un [siamese](razza)?
+    - quanto è impegnativo un [border collie](razza)?
+    - consigli per accudire un [ragdoll](razza)
+- intent: confronta_razze
+  examples: |
+    - confronta [beagle](razza) e [carlino](razza)
+    - meglio un [persiano](razza) o un [maine coon](razza)?
+    - differenze tra [husky](razza) e [malamute](razza)
+    - voglio fare un confronto tra due razze
+- intent: cerca_razze
+  examples: |
+    - [cani](animale) che [abbaiano](caratteristica) [poco](livello)
+    - [gatti](animale) adatti ai [bambini](caratteristica)
+    - quali [cani](animale) sono [facili](livello) da [addestrare](caratteristica)?
+    - [gatti](animale) [piccoli](caratteristica)
+- intent: scegli_opzione
+  examples: |
+    - il terzo
+    - scelgo l'ultimo
+    - il numero 1
+- intent: informa
+  examples: |
+    - il [labrador](razza)
+    - è un [cane](animale)
+    - [siamese](razza)

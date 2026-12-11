@@ -1,0 +1,102 @@
+version: "3.1"
+
+stories:
+- story: info razza con scelta tra più risultati
+  steps:
+  - intent: info_razza
+    entities:
+    - razza: retriever
+  - action: action_info_razza
+  - intent: scegli_opzione
+  - action: action_scegli_opzione
+
+- story: cura razza con scelta tra più risultati
+  steps:
+  - intent: cura_razza
+    entities:
+    - razza: retriever
+  - action: action_cura_razza
+  - intent: scegli_opzione
+  - action: action_scegli_opzione
+
+- story: confronto con una sola razza
+  steps:
+  - intent: confronta_razze
+    entities:
+    - razza: Beagle
+  - action: form_confronto
+  - active_loop: form_confronto
+  - slot_was_set:
+    - requested_slot: razza_2
+  - intent: informa
+    entities:
+    - razza: Labrador Retriever
+  - action: form_confronto
+  - active_loop: null
+  - slot_was_set:
+    - requested_slot: null
+  - action: action_confronta_razze
+
+- story: confronto con specie ignota
+  steps:
+  - intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+  - slot_was_set:
+    - requested_slot: specie_2
+  - intent: informa
+    entities:
+    - animale: gatto
+  - action: form_confronto
+  - active_loop: null
+  - slot_was_set:
+    - requested_slot: null
+  - action: action_confronta_razze
+
+- story: confronto interrotto da aiuto
+  steps:
+  - intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+  - slot_was_set:
+    - requested_slot: razza_2
+  - intent: aiuto
+  - action: action_aiuto
+  - action: form_confronto
+  - slot_was_set:
+    - requested_slot: razza_2
+  - intent: informa
+  - action: form_confronto
+  - active_loop: null
+  - slot_was_set:
+    - requested_slot: null
+  - action: action_confronta_razze
+
+- story: confronto annullato
+  steps:
+  - intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+  - slot_was_set:
+    - requested_slot: razza_2
+  - intent: annulla
+  - action: action_deactivate_loop
+  - active_loop: null
+  - slot_was_set:
+    - requested_slot: null
+  - action: action_annulla
+
+- story: conversazione completa
+  steps:
+  - intent: saluto
+  - action: action_saluta
+  - intent: info_razza
+  - action: action_info_razza
+  - intent: ringraziamento
+  - action: action_ringrazia
+  - intent: cura_razza
+  - action: action_cura_razza
+  - intent: cerca_razze
+  - action: action_cerca_razze
+  - intent: congedo
+  - action: action_congedo

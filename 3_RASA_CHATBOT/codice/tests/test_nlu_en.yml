@@ -1,0 +1,67 @@
+version: "3.1"
+nlu:
+- intent: saluto
+  examples: |
+    - hello there
+    - hi bot
+    - good morning to you
+- intent: congedo
+  examples: |
+    - bye for now
+    - see you soon
+    - goodbye and take care
+- intent: ringraziamento
+  examples: |
+    - thanks so much
+    - thank you very much
+    - great, thank you
+- intent: aiuto
+  examples: |
+    - what should i ask you?
+    - how can you help me?
+    - which questions can you answer
+- intent: annulla
+  examples: |
+    - cancel everything
+    - forget the comparison
+    - i'm not interested anymore
+- intent: fuori_tema
+  examples: |
+    - who wrote hamlet?
+    - will it rain tomorrow?
+    - recommend a restaurant
+- intent: info_razza
+  examples: |
+    - tell me about the [dalmatian](razza)
+    - how long does a [beagle](razza) [live](caratteristica)?
+    - info about the [cat](animale) [persian](razza)
+    - does the [chihuahua](razza) [bark](caratteristica) a lot?
+    - what is the [samoyed](razza) like?
+- intent: cura_razza
+  examples: |
+    - how do i care for a [labrador](razza)?
+    - what does a [siamese](razza) need?
+    - how demanding is a [border collie](razza)?
+    - tips to look after a [ragdoll](razza)
+- intent: confronta_razze
+  examples: |
+    - compare [beagle](razza) and [pug](razza)
+    - [persian](razza) or [maine coon](razza)?
+    - differences between [husky](razza) and [malamute](razza)
+    - i want to compare two breeds
+- intent: cerca_razze
+  examples: |
+    - [dogs](animale) that [bark](caratteristica) [little](livello)
+    - [cats](animale) good with [kids](caratteristica)
+    - which [dogs](animale) are [easy](livello) to [train](caratteristica)?
+    - [small](caratteristica) [cats](animale)
+- intent: scegli_opzione
+  examples: |
+    - the third one
+    - i pick the last one
+    - number 1
+- intent: informa
+  examples: |
+    - the [labrador](razza)
+    - it's a [dog](animale)
+    - [siamese](razza)

@@ -1,0 +1,131 @@
+version: "3.1"
+
+rules:
+# --- domande singole -------------------------------------------------------
+- rule: saluta
+  steps:
+  - intent: saluto
+  - action: action_saluta
+
+- rule: congedo
+  steps:
+  - intent: congedo
+  - action: action_congedo
+
+- rule: ringrazia
+  steps:
+  - intent: ringraziamento
+  - action: action_ringrazia
+
+- rule: aiuto
+  steps:
+  - intent: aiuto
+  - action: action_aiuto
+
+- rule: info razza
+  steps:
+  - intent: info_razza
+  - action: action_info_razza
+
+- rule: risposta breve fuori dal form = info razza
+  condition:
+  - active_loop: null
+  steps:
+  - intent: informa
+  - action: action_info_razza
+
+- rule: cura razza
+  steps:
+  - intent: cura_razza
+  - action: action_cura_razza
+
+- rule: cerca razze
+  steps:
+  - intent: cerca_razze
+  - action: action_cerca_razze
+
+- rule: scegli opzione
+  steps:
+  - intent: scegli_opzione
+  - action: action_scegli_opzione
+
+- rule: fallback NLU
+  steps:
+  - intent: nlu_fallback
+  - action: action_fallback
+
+- rule: fuori tema
+  steps:
+  - intent: fuori_tema
+  - action: action_fallback
+
+- rule: annulla fuori dal form
+  condition:
+  - active_loop: null
+  steps:
+  - intent: annulla
+  - action: action_annulla
+
+# --- form_confronto ------------------------------------------------------
+- rule: attiva form confronto
+  steps:
+  - intent: confronta_razze
+  - action: form_confronto
+  - active_loop: form_confronto
+
+- rule: chiudi form confronto
+  condition:
+  - active_loop: form_confronto
+  steps:
+  - action: form_confronto
+  - active_loop: null
+  - slot_was_set:
+    - requested_slot: null
+  - action: action_confronta_razze
+
+- rule: aiuto nel form
+  condition:
+  - active_loop: form_confronto
+  steps:
+  - intent: aiuto
+  - action: action_aiuto
+  - action: form_confronto
+  - active_loop: form_confronto
+
+- rule: ringraziamento nel form
+  condition:
+  - active_loop: form_confronto
+  steps:
+  - intent: ringraziamento
+  - action: action_ringrazia
+  - action: form_confronto
+  - active_loop: form_confronto
+
+- rule: fallback nel form
+  condition:
+  - active_loop: form_confronto
+  steps:
+  - intent: nlu_fallback
+  - action: action_fallback
+  - action: form_confronto
+  - active_loop: form_confronto
+
+- rule: fuori tema nel form
+  condition:
+  - active_loop: form_confronto
+  steps:
+  - intent: fuori_tema
+  - action: action_fallback
+  - action: form_confronto
+  - active_loop: form_confronto
+
+- rule: annulla nel form
+  condition:
+  - active_loop: form_confronto
+  steps:
+  - intent: annulla
+  - action: action_deactivate_loop
+  - active_loop: null
+  - slot_was_set:
+    - requested_slot: null
+  - action: action_annulla
