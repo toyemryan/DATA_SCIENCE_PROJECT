@@ -28,6 +28,7 @@ Raccolta dei progetti del corso di **Data Science**, Laurea Magistrale in Ingegn
 | 1️ | [`1_GLOBAL_ANALYSIS/`](1_GLOBAL_ANALYSIS/) | Qualità dell'aria in Campania: analisi descrittiva, classificazione, clustering e forecasting | ✅ completato |
 | 2️ | [`2_SOCIAL_NETWORK_ANALYSIS/`](2_SOCIAL_NETWORK_ANALYSIS/) | Social Network Analysis della rete degli sviluppatori GitHub: centralità, comunità, link prediction | 🚧 in corso |
 | 3️ | [`3_CHATBOT/`](3_CHATBOT/) | Chatbot | 🚧 in corso |
+| 5️ | [`5_RAG/`](5_RAG/) | RAG multimodale sulla storia dell'arte italiana: dati Europeana, LangChain, CLIP e LLM locale (Ollama) | 🚧 in corso |
 
 ##  Organizzazione di un progetto
 

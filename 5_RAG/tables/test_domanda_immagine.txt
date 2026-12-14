@@ -1,0 +1,14 @@
+Fonti:
+  [1] Portrait of a Man with a Red Cloak — Tintoretto, Jacopo 1555
+      https://www.europeana.eu/item/90402/SK_A_2964  |  /home/simone/PycharmProjects/DATA_SCIENCE_PROJECT/5_RAG/data/raw/images/90402_SK_A_2964_f56753a3.jpg
+  [2] Portrait of a Man — Tintoretto, Jacopo 1550
+      https://www.europeana.eu/item/90402/SK_A_3440  |  /home/simone/PycharmProjects/DATA_SCIENCE_PROJECT/5_RAG/data/raw/images/90402_SK_A_3440_344182b7.jpg
+  [3] Portrait of a Man — 30207_person 1533
+      https://www.europeana.eu/item/2020903/KMS3267  |  /home/simone/PycharmProjects/DATA_SCIENCE_PROJECT/5_RAG/data/raw/images/2020903_KMS3267_332acdef.jpg
+  [4] Portrét muža — Tintoretto, Jacopo 
+      https://www.europeana.eu/item/07101/G_11965_105  |  /home/simone/PycharmProjects/DATA_SCIENCE_PROJECT/5_RAG/data/raw/images/07101_G_11965_105_a728ba74.jpg
+  [5] Cosimo I de’ Medici la 40 de ani — Bronzino, Agnolo (școala) 
+      https://www.europeana.eu/item/2048047/Clasate_f7af419c5c502451a978467beb96f378  |  /home/simone/PycharmProjects/DATA_SCIENCE_PROJECT/5_RAG/data/raw/images/2048047_Clasate_f7af419c5c502451a978467beb96f378_722d7ade.jpg
+  [B1] Biografia di Tintoretto (3/11) — https://it.wikipedia.org/wiki/Tintoretto
+  [B2] Biografia di Agnolo Bronzino (1/6) — https://it.wikipedia.org/wiki/Agnolo_Bronzino
+(151 s)

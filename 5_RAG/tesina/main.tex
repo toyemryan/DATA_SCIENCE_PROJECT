@@ -1,0 +1,697 @@
+\documentclass[11pt]{report}
+
+% ==================== Lingua e caratteri ====================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[italian]{babel}
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}   % carattere →
+
+% ==================== Titoli dei capitoli ====================
+\usepackage{titlesec}
+\titleformat{\chapter}
+  {\normalfont\LARGE\bfseries}{\thechapter}{1em}{}
+\titlespacing*{\chapter}{0pt}{3.5ex plus 1ex minus .2ex}{2.3ex plus .2ex}
+
+% ==================== Impaginazione e pacchetti ====================
+\usepackage{tabularx}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}   % colonna di larghezza automatica, allineata a sinistra
+\usepackage[margin=1.2in]{geometry}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\setlength{\emergencystretch}{3em}
+
+% ==================== Cartelle delle immagini ====================
+\graphicspath{{images/}{../figures/}}
+
+% ==================== Stili per il codice ====================
+\definecolor{custom_green}{rgb}{0,0.6,0}
+\definecolor{custom_purple}{rgb}{0.58,0,0.82}
+\lstdefinelanguage{Python}{
+    keywords={from, import, def, return, as, in, if, elif, else, for, while, class, not, and, or, None, True, False, lambda},
+    morecomment=[l]{\#},
+    morestring=[b]",
+    morestring=[b]',
+}
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{custom_purple},
+    commentstyle=\color{red},
+    stringstyle=\color{custom_green},
+    breaklines=true,
+    showstringspaces=false,
+    numbers=left,
+    numbersep=5pt,
+    numberstyle=\tiny\color{black},
+    frame=single,
+    rulecolor=\color{black!30},
+    captionpos=b,
+    extendedchars=true,
+    literate={à}{{\`a}}1 {è}{{\`e}}1 {é}{{\'e}}1 {ì}{{\`i}}1 {ò}{{\`o}}1 {ù}{{\`u}}1 {→}{{$\rightarrow$}}1 {ë}{{\"e}}1 {ü}{{\"u}}1 {ä}{{\"a}}1 {ö}{{\"o}}1,
+}
+\renewcommand{\lstlistingname}{Codice}
+
+% ============================================================
+\begin{document}
+\captionsetup[figure]{margin=1.5cm,font=small,labelfont={bf},name={Figura},labelsep=colon,textfont={it}}
+\captionsetup[table]{margin=1.5cm,font=small,labelfont={bf},name={Tabella},labelsep=colon,textfont={it}}
+
+% -------------------- Frontespizio --------------------
+\begin{titlepage}
+  \begin{center}
+    \LARGE {\scshape{Università Politecnica delle Marche}}\\[0.5cm]
+    \LARGE {\scshape{Ingegneria Informatica e dell'Automazione}}\\[0.7cm]
+    \linespread{1}
+    \huge {\bfseries Un sistema RAG multimodale sulla storia dell'arte italiana con i dati di Europeana}\\[1cm]
+    \linespread{1}
+    \includegraphics[width=5cm]{images/logoUnivpm.jpg}\\[0.5cm]
+    \linespread{1.2}
+    \Large Corso di\\
+    \Large {\scshape{DATA SCIENCE}} \\[0.3cm]
+    \Large {Anno accademico 2026-2027 \\[0.8cm]}
+    {\Large Studenti:}
+    \hfill {\Large Professore:}\\
+    {\Large TOYEM TEZEM RYAN PARFAIT}
+    \hfill
+    {\Large DOMENICO URSINO}\\
+    \raggedright{\Large SIMONE MURAZZO}\\
+    {\Large ANDREA SCALZI}
+    \hfill {\Large Dottorando:}\\
+    \raggedright{{\Large MAICOL LANNI}}
+    \hfill {\Large BURATTI CHRISTOPHER}\\
+
+    \paragraph{}
+    \centering{
+      \includegraphics[width=2cm]{images/dii_new.png}\\[0.3cm]
+      \large Dipartimento di Ingegneria dell'Informazione\\[0.3cm]
+    }
+  \end{center}
+\end{titlepage}
+
+\pagenumbering{arabic}
+\tableofcontents
+\newpage
+\pagestyle{plain}
+
+
+% ==================================================================
+\chapter{Introduzione}
+% ==================================================================
+
+Un modello linguistico di grandi dimensioni (\emph{Large Language Model}, LLM) risponde con ciò che ha imparato durante l'addestramento: non sa citare da dove viene un'informazione, non conosce i documenti che non ha visto e, quando non sa, tende comunque a produrre una risposta plausibile. La \emph{Retrieval-Augmented Generation} (RAG)~\cite{lewis2020rag} affronta questi limiti separando due compiti: un \textbf{retriever} cerca in una base documentale i passaggi più pertinenti alla domanda, e il \textbf{modello generativo} risponde usando solo quei passaggi, citandoli.
+
+L'obiettivo del progetto è costruire un sistema RAG sulla \textbf{storia dell'arte italiana} a partire dalle collezioni digitalizzate di \textbf{Europeana}, la piattaforma che aggrega i patrimoni di migliaia di musei, biblioteche e archivi europei. Il dominio ha una particolarità: un'opera d'arte è prima di tutto un'\emph{immagine}, e le schede che la descrivono sono spesso povere (un titolo, un autore, talvolta una data). Per questo il sistema è \textbf{multimodale}:
+\begin{itemize}
+  \item le immagini delle opere sono indicizzate con CLIP~\cite{radford2021clip}, in modo che una domanda in italiano possa recuperare un'opera anche solo per il suo aspetto;
+  \item le immagini recuperate vengono mostrate a un LLM \emph{vision}, che le può descrivere e confrontare;
+  \item si può interrogare il sistema anche con un'immagine (``che opera è questa? di quale scuola?'').
+\end{itemize}
+
+Il lavoro è stato svolto su un portatile \textbf{senza GPU dedicata} (CPU Intel a 20 thread, 15 GB di RAM). Questo vincolo ha guidato molte scelte: la dimensione del corpus, i modelli di embedding e l'uso di un LLM locale da 4 miliardi di parametri eseguito con Ollama~\cite{ollama}, gratuito e senza invio di dati a servizi esterni.
+
+Il progetto segue cinque fasi, ognuna implementata da uno script Python:
+\begin{enumerate}
+  \item \textbf{raccolta dei dati} da Europeana, Wikidata e Wikipedia (capitoli~\ref{cap:fonte} e~\ref{cap:raccolta});
+  \item \textbf{pre-processing}: verifica dell'artista, attribuzione, costruzione dei documenti (capitolo~\ref{cap:preprocessing});
+  \item \textbf{indicizzazione} di testi e immagini in un archivio vettoriale (capitolo~\ref{cap:indicizzazione});
+  \item la \textbf{catena RAG multimodale} con LangChain~\cite{langchain} (capitolo~\ref{cap:rag});
+  \item la \textbf{valutazione} del retrieval e delle risposte (capitolo~\ref{cap:valutazione}).
+\end{enumerate}
+
+
+% ==================================================================
+\chapter{La fonte dei dati: Europeana}
+\label{cap:fonte}
+% ==================================================================
+
+\section{Le API di Europeana}
+
+Europeana espone i propri dati tramite diverse API REST, gratuite previa registrazione di una chiave~\cite{europeana_entity}. Il progetto ne usa due.
+\begin{itemize}
+  \item La \textbf{Search API}~\cite{europeana_search} (\texttt{/record/v2/search.json}) esegue ricerche full-text e filtrate. I parametri principali sono \texttt{query} (sintassi Lucene, con campi come \texttt{who:} per gli agenti), \texttt{qf} (filtri aggiuntivi, per esempio \texttt{TYPE:IMAGE}), \texttt{reusability} (licenza: \texttt{open}, \texttt{restricted}, \texttt{permission}), \texttt{media} (solo record con un file multimediale raggiungibile), \texttt{theme} (collezioni tematiche, come \texttt{art}) e \texttt{profile} (ricchezza della risposta). Si ottengono al massimo 100 record per richiesta; per scorrere più risultati si usa la paginazione con \texttt{cursor}.
+  \item L'\textbf{Entity API} restituisce le entità ``di autorità'' di Europeana: persone (\emph{agent}), luoghi, concetti, periodi. Un'entità persona contiene le date di nascita e di morte, i nomi nelle diverse lingue e, soprattutto, i collegamenti (\texttt{sameAs}) agli stessi individui in altri archivi di autorità: Wikidata, VIAF, GND, Library of Congress.
+\end{itemize}
+
+I record seguono l'\emph{Europeana Data Model} (EDM)~\cite{europeana_edm}. Per questo progetto contano soprattutto quattro aspetti:
+\begin{itemize}
+  \item quasi tutti i campi sono \textbf{multilingua}: per esempio \texttt{dcTitleLangAware} associa a ogni codice di lingua i titoli in quella lingua;
+  \item i campi sugli autori (\texttt{dcCreator}, \texttt{dcContributor}, \texttt{edmAgent}) contengono un misto di \textbf{testo libero} e di \textbf{URI} verso archivi di autorità;
+  \item \texttt{edmPreview} dà il link a una \textbf{miniatura} dell'opera servita da Europeana stessa;
+  \item \texttt{rights} indica la \textbf{licenza} del singolo record.
+\end{itemize}
+
+\section{Quanto è grande il problema}
+\label{sec:ambito}
+
+Prima di scaricare qualsiasi cosa si è misurata la dimensione dei possibili ambiti, chiedendo alla Search API solo il conteggio dei risultati (\texttt{rows=0}). I risultati sono nella tabella~\ref{tab:ambiti}.
+
+\begin{table}[H]
+\centering
+\caption{Dimensione dei possibili ambiti del corpus (conteggi della Search API, dicembre 2026).}
+\label{tab:ambiti}
+\begin{tabularx}{\textwidth}{Y r}
+\toprule
+Ambito & Record \\
+\midrule
+Tutta Europeana & 63\,588\,809 \\
+Collezione tematica \texttt{theme=art} & 4\,551\,097 \\
+\texttt{theme=art} + \texttt{COUNTRY:italy} & 143\,469 \\
+\quad + licenza aperta + solo immagini & 54\,962 \\
+\quad + date tra 1400 e 1600 & 1\,775 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+L'idea iniziale era limitarsi all'``arte italiana'' con il filtro \texttt{COUNTRY:italy}. L'analisi delle faccette ha mostrato che è la scelta sbagliata:
+\begin{itemize}
+  \item \texttt{COUNTRY} è il paese dell'\textbf{istituzione che fornisce il record}, non l'origine dell'opera. Un Tiziano conservato a Vienna non c'è; una fotografia d'archivio torinese del 1920 sì.
+  \item I fornitori principali sono un catalogo collettivo di fotografie (39\,624 record), la Galleria d'Arte Moderna di Torino (29\,394) e il Museo Centrale del Risorgimento (16\,820).
+  \item Distribuendo i record per secolo, quelli datati prima del 1600 sono meno di 200; quelli del XIX e del XX secolo sono oltre 85\,000.
+\end{itemize}
+
+\section{La scelta: una lista di artisti}
+
+L'alternativa adottata è partire dagli \textbf{artisti}: una lista curata di pittori, scultori e incisori italiani, ciascuno cercato in \emph{tutte} le collezioni europee con il campo \texttt{who}, che cerca tra creatori e contributori. In questo modo un'opera di Canaletto conservata al Rijksmuseum o all'Albertina entra nel corpus, e la dimensione si controlla limitando il numero di record per artista.
+
+Con una prima lista di 53 artisti si sono confrontate diverse combinazioni di filtri (tabella~\ref{tab:filtri}), con un massimo di 300 record per artista.
+
+\begin{table}[H]
+\centering
+\caption{Effetto dei filtri sulla prima lista di 53 artisti (massimo 300 record per artista, sempre \texttt{TYPE:IMAGE} e \texttt{media=true}).}
+\label{tab:filtri}
+\begin{tabularx}{\textwidth}{Y r r r}
+\toprule
+Filtri & Record & Artisti con 0 & Artisti con $<10$ \\
+\midrule
+\texttt{theme=art}, licenza aperta & 4\,444 & 8 & 22 \\
+\texttt{theme=art}, aperta + non commerciale & 5\,779 & -- & 18 \\
+senza \texttt{theme}, licenza aperta & 5\,843 & 6 & 13 \\
+\textbf{senza \texttt{theme}, aperta + non commerciale} & \textbf{6\,883} & \textbf{3} & \textbf{9} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Si è scelta l'ultima combinazione. Il filtro \texttt{theme=art} escludeva molte fotografie di opere conservate in archivi fotografici e universitari (per Giotto, 53 record contro 133). Le licenze non commerciali (CC BY-NC, BY-NC-SA) sono compatibili con un uso didattico e raddoppiano o triplicano la copertura di artisti importanti: Botticelli passa da 44 a 162 record, Canaletto da 148 a 360.
+
+La lista è stata poi rivista guardando i conteggi: sono stati tolti cinque artisti con zero o un solo record (Artemisia Gentileschi, Giovanni Fattori, Telemaco Signorini, Umberto Boccioni, Giorgio Morandi) e aggiunti diciassette artisti ben documentati (tra gli altri Andrea del Sarto, Giulio Romano, Marcantonio Raimondi, Domenichino, Salvator Rosa, Luca Giordano, Bernardo Bellotto, Pompeo Batoni). La lista finale ha \textbf{65 artisti} in nove periodi, dal Gotico al Novecento; per ognuno sono indicati le varianti del nome da cercare, l'anno di nascita, il periodo e il movimento (file \texttt{config.py}).
+
+Restano pochi record per l'Ottocento e il Novecento: le opere degli artisti morti da meno di 70 anni sono ancora protette dal diritto d'autore e quasi mai pubblicate con licenze libere.
+
+
+% ==================================================================
+\chapter{Raccolta dei dati}
+\label{cap:raccolta}
+% ==================================================================
+
+La raccolta è svolta dallo script \texttt{1\_raccolta\_dati.py}, che usa il client \texttt{europeana.py}. Lo script è \textbf{riprendibile}: gli artisti, le entità e le immagini già scaricati vengono saltati, quindi un'interruzione non costringe a ricominciare. Con \texttt{-{}-dry-run} mostra solo i conteggi per artista.
+
+\section{Record delle opere}
+
+Per ogni artista si costruisce una query sul campo \texttt{who} con tutte le varianti del nome, per esempio:
+\begin{center}
+\texttt{who:("Raffaello Sanzio" OR "Raffaello" OR "Raphael")}
+\end{center}
+La ricerca usa \texttt{profile=rich}, che include i campi multilingua, e la paginazione con \texttt{cursor} fino al limite di 300 record. Le richieste sono limitate a 5 al secondo e ripetute con attesa crescente in caso di errore 429 (limite raggiunto) o 5xx.
+
+Un dettaglio di sicurezza: Europeana inserisce la chiave API dell'utente in alcuni campi della risposta (\texttt{link} e i parametri del \texttt{guid}). Prima di salvare, il client elimina \texttt{link} e sostituisce ogni occorrenza della chiave con \texttt{REDACTED}, in modo che la chiave non finisca nei file di dati.
+
+Un record può corrispondere a più artisti (una stampa di Marcantonio Raimondi da un'invenzione di Raffaello); viene tenuto una sola volta, assegnato al primo artista che lo trova. In totale sono stati raccolti \textbf{9\,271 record}.
+
+\section{Entità degli artisti e biografie}
+
+Le schede delle opere sono povere di testo narrativo (sezione~\ref{sec:descrittiva}). Per dare al sistema informazioni sugli artisti si è usata l'Entity API: per ogni artista si cerca l'entità \emph{agent} con l'anno di nascita compatibile ($\pm 5$ anni) con quello atteso, il che evita, per esempio, di confondere Canaletto con il nipote Bernardo Bellotto, detto anch'egli ``Canaletto''.
+
+Le entità di Europeana contengono però solo una nota di una riga (``Pittore e incisore italiano''). Si sono quindi seguiti i collegamenti \texttt{sameAs} verso \textbf{Wikidata} e, da lì, verso la voce di \textbf{Wikipedia in italiano}~\cite{wikipedia_it}. Della voce si tiene la parte narrativa iniziale, fino a 8\,000 caratteri, tagliando le sezioni finali (Opere, Note, Bibliografia\ldots). Wikidata limita la frequenza delle richieste: alla prima esecuzione 58 biografie su 65 sono fallite con l'errore 429. Le richieste sono state rallentate a una al secondo, con attesa secondo l'intestazione \texttt{Retry-After}, e una seconda esecuzione dello script completa solo le biografie mancanti. Alla fine sono presenti tutte e 65.
+
+\section{Miniature}
+
+Per ogni record si scarica la miniatura \texttt{edmPreview} (circa 400 pixel di lato) con 8 download in parallelo. Le 9\,271 miniature (472 MB) sono state scaricate in circa 100 secondi. Le miniature sono sufficienti sia per CLIP, che lavora a $224 \times 224$ pixel, sia per il modello vision, a cui le immagini vengono passate ridotte a 512 pixel.
+
+
+% ==================================================================
+\chapter{Pre-processing}
+\label{cap:preprocessing}
+% ==================================================================
+
+Lo script \texttt{2\_preprocessing.py} trasforma i record grezzi nel corpus finale (\texttt{corpus.parquet}): un documento per ogni opera e un documento per ogni frammento di biografia.
+
+\section{Campi multilingua}
+
+Per i campi multilingua si sceglie il valore nella lingua preferita, nell'ordine italiano, inglese, \texttt{def} (lingua non specificata), poi la prima disponibile; i valori che sono URI vengono scartati. Per la descrizione, che è il campo più informativo, si concatenano le versioni nelle diverse lingue fino a 1\,500 caratteri: il modello di embedding è multilingua e una descrizione in olandese è meglio di nessuna descrizione.
+
+Per l'\textbf{anno} dell'opera i campi disponibili sono ambigui: \texttt{year} è talvolta l'anno della fotografia dell'opera (per esempio 1961 per una diapositiva di un Canaletto). Si prende quindi il primo anno citato (in \texttt{year}, negli intervalli di tempo, nel titolo o nel campo autore) compreso nella vita plausibile dell'artista, tra la nascita + 10 e la nascita + 95 anni. Il metodo non è perfetto: per un intervallo ``1707/1750'' prende l'estremo iniziale.
+
+\section{Verifica dell'artista}
+\label{sec:verifica}
+
+Ispezionando i record si è scoperto che il campo \texttt{who} cerca nel testo, e quindi trova anche omonimi parziali:
+\begin{itemize}
+  \item ``Raphael'' trova l'incisore fiammingo Raphael Sadeler, Anton Raphael Mengs, Raffaello Romanelli e perfino l'editore di cartoline Raphael Tuck \& Sons;
+  \item ``Caravaggio'' trova Polidoro da Caravaggio (oltre 150 record);
+  \item ``Michelangelo'' trova Michelangelo Merisi da Caravaggio e Michelangelo Cerquozzi;
+  \item ``Piranesi'' trova i figli Francesco e Laura, ``Tintoretto'' il figlio Domenico.
+\end{itemize}
+
+Per eliminare questi casi ogni record viene \textbf{verificato} in due passi:
+\begin{enumerate}
+  \item \textbf{URI di autorità}: se tra i creatori o i contributori del record compare uno degli identificatori dell'artista (l'URI dell'entità Europeana o uno dei suoi \texttt{sameAs}: Wikidata, GND, VIAF\ldots), il record è confermato. È il caso del 69\% dei record.
+  \item \textbf{Etichetta}: altrimenti si cerca un'etichetta di agente che contenga una variante del nome e nessuno dei \textbf{falsi positivi noti}, elencati per artista in \texttt{config.FALSI\_POSITIVI} dopo l'ispezione delle etichette di tutti i 65 artisti.
+\end{enumerate}
+I record che non superano nessuno dei due controlli vengono scartati: sono \textbf{1\,129}, il 12\%, elencati in \texttt{tables/record\_scartati.csv} per poterli controllare. Il criterio è prudente: qualche opera autentica senza metadati sull'autore viene persa, ma il corpus non contiene più opere di altri artisti attribuite per errore.
+
+\section{Attribuzione diretta o derivata}
+
+Una parte importante delle collezioni è costituita da \textbf{stampe di traduzione} (incisioni che riproducono un dipinto famoso), copie, opere di bottega e fotografie di opere. Per il RAG è un'informazione essenziale: una ``Madonna Sistina'' incisa nell'Ottocento non è il dipinto di Raffaello. Ogni opera riceve quindi un'etichetta:
+\begin{itemize}
+  \item \textbf{diretta}, se l'artista è il \emph{creatore} del record (verificato con l'URI o con l'etichetta nel campo \texttt{dcCreator}) e niente nel titolo o nell'autore indica una derivazione;
+  \item \textbf{derivata o incerta}, altrimenti: l'artista è solo contributore (per esempio come inventore di una stampa), l'etichetta contiene un punto interrogativo, oppure compaiono parole come \emph{after}, \emph{naar}, \emph{nach}, \emph{d'après}, \emph{copia}, \emph{bottega}, \emph{scuola di}, \emph{attribuito}, \emph{engraving}, \emph{incisione} in una delle lingue del corpus.
+\end{itemize}
+L'etichetta viene riportata nel contesto passato al modello, a cui il prompt chiede di segnalarla.
+
+\section{Duplicati e documenti}
+
+Si eliminano i record con lo stesso titolo, lo stesso autore e la stessa immagine (confrontata con l'hash MD5 del file): solo 2 casi. Ogni opera diventa un documento testuale con una struttura fissa:
+\begin{lstlisting}[numbers=none, language={}]
+Titolo: The Grand Canal with the Rialto Bridge and the Fondaco dei Tedeschi
+Autore: Canaletto
+Artista di riferimento: Canaletto (Vedutismo, Settecento)
+Data: 1707
+Tipo: painting
+Descrizione: Gezicht te Venetië op de bocht van het Canal Grande bij de Ponte
+             Rialto en rechts de Fondaco dei Tedeschi. Op het water talrijke gondels.
+Soggetti: Canal Grande; Ponte Rialto (Venetië); Fondaco dei Tedeschi (Venetië);
+          Pittura; Canovaccio; Canvas; Art of painting
+Luoghi: Fondaco dei Tedeschi (Venetië)
+Istituzione: Rijksmuseum (Netherlands)
+\end{lstlisting}
+Gli altri campi (link, licenza, attribuzione, percorso dell'immagine) restano metadati del documento LangChain. Le biografie sono divise in frammenti di 1\,200 caratteri con 150 di sovrapposizione (\texttt{RecursiveCharacterTextSplitter}); a ogni frammento si antepone un'intestazione con nome, date, movimento e periodo dell'artista, in modo che il frammento resti comprensibile anche da solo.
+
+\section{Il corpus finale}
+\label{sec:descrittiva}
+
+\begin{table}[H]
+\centering
+\caption{Riepilogo del corpus.}
+\label{tab:corpus}
+\begin{tabular}{l r}
+\toprule
+Misura & Valore \\
+\midrule
+Record raccolti & 9\,271 \\
+Scartati perché l'artista non è confermato & 1\,129 \\
+\textbf{Opere nel corpus} (tutte con immagine) & \textbf{8\,140} \\
+\quad di cui con l'artista come creatore & 6\,167 \\
+\quad di cui con attribuzione diretta & 5\,684 (70\%) \\
+\quad di cui con una descrizione & 2\,597 (32\%) \\
+\quad di cui con un anno & 3\,883 (48\%) \\
+Artisti & 65 \\
+Istituzioni / paesi & 96 / 25 \\
+\textbf{Frammenti di biografia} & \textbf{698} \\
+Lunghezza mediana di un documento: opera / biografia & 281 / 894 caratteri \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{corpus_per_periodo.png}
+\caption{Numero di opere per periodo.}
+\label{fig:periodo}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Composizione del corpus per periodo.}
+\label{tab:periodo}
+\begin{tabular}{l r r r r}
+\toprule
+Periodo & Artisti & Opere & Con descrizione & Attrib. diretta \\
+\midrule
+Gotico / Proto-Rinascimento & 5 & 176 & 106 & 123 \\
+Primo Rinascimento & 15 & 1\,177 & 449 & 662 \\
+Alto Rinascimento & 10 & 1\,742 & 736 & 1\,121 \\
+Manierismo & 8 & 1\,466 & 334 & 1\,121 \\
+Barocco & 10 & 2\,232 & 486 & 1\,782 \\
+Settecento & 9 & 1\,014 & 409 & 586 \\
+Neoclassicismo & 2 & 269 & 44 & 233 \\
+Ottocento & 3 & 22 & 7 & 17 \\
+Novecento & 3 & 42 & 26 & 39 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Il corpus ha tre caratteristiche che condizionano tutto il resto del lavoro.
+\begin{itemize}
+  \item \textbf{Testo scarso.} Solo il 32\% delle opere ha una descrizione e la lunghezza mediana della descrizione è zero: per due opere su tre il sistema sa solo il titolo, l'autore e l'istituzione. Le immagini e le biografie servono proprio a compensare questa povertà.
+  \item \textbf{Sbilanciamento tra artisti e periodi.} 21 artisti hanno almeno 200 opere, 14 ne hanno meno di 20 (Ambrogio Lorenzetti 3, Hayez e Bellotto 5). I periodi dal Primo Rinascimento al Barocco coprono l'81\% del corpus.
+  \item \textbf{Sbilanciamento tra istituzioni.} L'Albertina di Vienna fornisce da sola il 43\% delle opere (3\,512), soprattutto stampe e disegni (figura~\ref{fig:istituzioni}). Le istituzioni italiane forniscono solo 270 record: l'arte italiana su Europeana si raggiunge soprattutto attraverso musei austriaci, tedeschi e olandesi.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{corpus_istituzioni.png}
+\caption{Le 15 istituzioni che forniscono più opere al corpus.}
+\label{fig:istituzioni}
+\end{figure}
+
+
+% ==================================================================
+\chapter{Indicizzazione}
+\label{cap:indicizzazione}
+% ==================================================================
+
+Lo script \texttt{3\_indicizzazione.py} trasforma testi e immagini in vettori (\emph{embedding}) e li memorizza in un archivio vettoriale, dove la ricerca dei documenti più simili a una domanda diventa una ricerca dei vettori più vicini.
+
+\section{Embedding dei testi}
+
+Per i testi si usa \texttt{intfloat/multilingual-e5-base}~\cite{wang2024me5}, un modello della famiglia Sentence-Transformers~\cite{reimers2019sbert} da 278 milioni di parametri, addestrato su coppie testo-testo in circa 100 lingue. La scelta è legata al corpus: le domande sono in italiano, le schede in tedesco, olandese, inglese, rumeno, latino. Un modello multilingua mappa nello stesso spazio ``veduta del Canal Grande'' e ``Gezicht op het Canal Grande''. I modelli E5 richiedono un prefisso diverso per i documenti (\texttt{passage:}) e per le domande (\texttt{query:}); i vettori sono normalizzati e confrontati con la similarità del coseno.
+
+\section{Embedding delle immagini: CLIP}
+
+CLIP~\cite{radford2021clip} è addestrato su 400 milioni di coppie immagine-didascalia con un obiettivo \emph{contrastivo}: l'embedding di un'immagine e quello della sua didascalia devono essere vicini, quelli di coppie non corrispondenti lontani. Il risultato è uno \textbf{spazio vettoriale condiviso} tra testo e immagini, in cui una frase può essere confrontata direttamente con un'immagine.
+
+Il CLIP originale capisce solo l'inglese. Si usa quindi una coppia di modelli:
+\begin{itemize}
+  \item \texttt{clip-ViT-B-32} per codificare le \textbf{immagini};
+  \item \texttt{clip-ViT-B-32-multilingual-v1} per codificare i \textbf{testi}: è un encoder testuale multilingua addestrato per \emph{distillazione}~\cite{reimers2020multilingual} a produrre, per una frase in qualsiasi lingua, lo stesso vettore che il CLIP originale produce per la frase inglese corrispondente.
+\end{itemize}
+Così una domanda in italiano come ``veduta di Venezia con gondole'' può essere confrontata con le immagini senza traduzione (figura~\ref{fig:esempio_testo}). Il valore assoluto delle similarità testo-immagine è basso (circa 0,3) ed è normale per CLIP: conta l'ordinamento, non il valore.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{esempio_testo_immagine.png}
+\caption{Le cinque immagini più simili alla domanda ``veduta di Venezia con gondole'', trovate solo confrontando la domanda con le immagini: sono tutte vedute di Canaletto.}
+\label{fig:esempio_testo}
+\end{figure}
+
+\section{L'archivio vettoriale}
+
+I vettori sono memorizzati in \textbf{Chroma}~\cite{chroma}, un archivio vettoriale locale e persistente che indicizza i vettori con un grafo HNSW~\cite{malkov2020hnsw} per la ricerca approssimata dei vicini più prossimi, con distanza del coseno. Le collezioni sono due:
+\begin{itemize}
+  \item \texttt{testi}: le 8\,140 schede delle opere e i 698 frammenti di biografia, con gli embedding E5;
+  \item \texttt{immagini}: una voce per ogni opera, con l'embedding CLIP dell'immagine e gli stessi metadati, compreso l'identificativo del record che la collega alla scheda testuale.
+\end{itemize}
+
+Gli embedding sono salvati anche su disco, indicizzati per identificativo del documento: una nuova esecuzione calcola solo quelli dei documenti nuovi. È servito quando le biografie mancanti sono state completate: invece di ricalcolare tutto, sono stati calcolati solo i 562 frammenti nuovi (78 secondi).
+
+\begin{table}[H]
+\centering
+\caption{Tempi di calcolo degli embedding sulla CPU del portatile.}
+\label{tab:tempi_emb}
+\begin{tabular}{l r r r}
+\toprule
+Modello & Elementi & Tempo & Elementi al secondo \\
+\midrule
+multilingual-e5-base (testi) & 8\,276 & 705 s & 11,7 \\
+CLIP ViT-B/32 (immagini) & 8\,140 & 288 s & 28,3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Al termine lo script esegue tre controlli di coerenza: il numero di elementi nelle collezioni è uguale alla dimensione del corpus; la domanda ``Canaletto Venezia'' restituisce la biografia e le vedute di Canaletto; il vicino più prossimo dell'immagine di un'opera è l'opera stessa. Tutti e tre sono superati.
+
+Lo spazio CLIP permette anche la ricerca \textbf{da immagine a immagine}. Nella figura~\ref{fig:esempio_immagine}, a partire da un ritratto di Tintoretto, le cinque opere più simili sono altri quattro ritratti di Tintoretto, tra cui un'incisione tratta da un suo dipinto, e un ritratto di Cosimo I de' Medici della scuola del Bronzino. Il modello non conosce gli artisti: riconosce il genere (ritratto maschile a mezza figura), la tavolozza scura e la composizione.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{esempio_immagine_immagine.png}
+\caption{Ricerca per immagine: le cinque opere più simili a un ritratto di Tintoretto (esclusa l'opera stessa).}
+\label{fig:esempio_immagine}
+\end{figure}
+
+
+% ==================================================================
+\chapter{La catena RAG multimodale}
+\label{cap:rag}
+% ==================================================================
+
+La catena è definita in \texttt{rag.py} (classe \texttt{ArtRAG}) con la \emph{LangChain Expression Language} (LCEL)~\cite{langchain}, in cui ogni passo è un \texttt{Runnable} e i passi si compongono con l'operatore \texttt{|}. L'interfaccia per l'utente è lo script \texttt{4\_chat.py}: una sessione interattiva nel terminale, una domanda singola (\texttt{-q}), una domanda per immagine (\texttt{-{}-image}) o un'interfaccia web opzionale con Gradio. La figura~\ref{fig:architettura} riassume l'architettura.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.9cm,
+    box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=0.9cm, text width=3.1cm, fill=white},
+    data/.style={box, fill=blue!6},
+    model/.style={box, fill=orange!10},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, black!70}]
+  \node[box] (q) {Domanda in italiano};
+  \node[model, below left=0.8cm and 0.6cm of q] (e5) {e5: testo $\rightarrow$ vettore};
+  \node[model, below=0.8cm of q] (clipt) {CLIP multilingua: testo $\rightarrow$ vettore};
+  \node[model, below right=0.8cm and 0.6cm of q] (e5b) {e5: testo $\rightarrow$ vettore};
+  \node[data, below=of e5] (rt) {\texttt{testi}: schede delle opere (k=8)};
+  \node[data, below=of clipt] (ri) {\texttt{immagini}: CLIP (k=8)};
+  \node[data, below=of e5b] (rb) {\texttt{testi}: biografie (k=2)};
+  \node[box, below=0.8cm of ri, text width=6.6cm] (rrf) {Fusione RRF per record $\rightarrow$ 5 opere\\(scheda completa + immagine)};
+  \node[box, below=of rrf, text width=6.6cm] (prompt) {Prompt multimodale: istruzioni, schede [1]--[5], biografie [B1]--[B2], 3 immagini};
+  \node[model, below=of prompt, text width=6.6cm] (llm) {LLM vision locale (Ollama, \texttt{gemma3:4b})};
+  \node[box, below=of llm, text width=6.6cm] (out) {Risposta con citazioni + fonti e miniature};
+  \draw[arr] (q) -- (e5); \draw[arr] (q) -- (clipt); \draw[arr] (q) -- (e5b);
+  \draw[arr] (e5) -- (rt); \draw[arr] (clipt) -- (ri); \draw[arr] (e5b) -- (rb);
+  \draw[arr] (rt) |- (rrf); \draw[arr] (ri) -- (rrf);
+  \draw[arr] (rb) |- (prompt);
+  \draw[arr] (rrf) -- (prompt); \draw[arr] (prompt) -- (llm); \draw[arr] (llm) -- (out);
+\end{tikzpicture}
+\caption{Architettura della catena RAG per una domanda testuale. I tre retriever lavorano in parallelo.}
+\label{fig:architettura}
+\end{figure}
+
+\section{Tre retriever in parallelo}
+
+Una domanda testuale viene inviata contemporaneamente a tre retriever, composti con un \texttt{RunnableParallel}:
+\begin{enumerate}
+  \item un retriever sulla collezione \texttt{testi}, filtrato sulle sole opere, che trova le 8 schede più simili alla domanda;
+  \item un retriever sulla collezione \texttt{immagini}, che codifica la domanda con il CLIP multilingua e trova le 8 immagini più simili;
+  \item un retriever sulla collezione \texttt{testi}, filtrato sulle sole biografie, che trova i 2 frammenti più pertinenti.
+\end{enumerate}
+
+\section{Fusione dei risultati}
+
+I primi due retriever producono due classifiche di opere con punteggi non confrontabili: una similarità E5 tra testi di circa 0,85 e una similarità CLIP tra testo e immagine di circa 0,3. Per combinarle si usa la \textbf{Reciprocal Rank Fusion} (RRF)~\cite{cormack2009rrf}, che considera solo la \emph{posizione} di un documento in ciascuna classifica:
+\begin{equation}
+  \mathrm{RRF}(d) = \sum_{r \in R} \frac{1}{k + \mathrm{rank}_r(d)}
+\end{equation}
+dove $R$ è l'insieme delle classifiche, $\mathrm{rank}_r(d)$ la posizione (da 1) dell'opera $d$ nella classifica $r$ e $k = 60$ la costante proposta dagli autori, che attenua il peso delle prime posizioni. Un'opera che compare in entrambe le classifiche, anche in posizioni intermedie, supera un'opera che compare in una sola. Le opere sono unite per identificativo del record e si tengono le prime 5. Le opere arrivate solo dal retriever per immagini hanno come testo il solo titolo: la loro scheda completa viene recuperata dalla collezione \texttt{testi}.
+
+\begin{lstlisting}[caption={La fusione RRF in \texttt{rag.py}.}]
+def rrf(*ranked_lists, k=60):
+    scores, docs = {}, {}
+    for lst in ranked_lists:
+        for rank, d in enumerate(lst):
+            rid = d.metadata["record_id"]
+            scores[rid] = scores.get(rid, 0.0) + 1.0 / (k + rank + 1)
+            docs.setdefault(rid, d)
+    return [(rid, s, docs[rid]) for rid, s in sorted(scores.items(), key=lambda x: -x[1])]
+\end{lstlisting}
+
+\section{Il prompt multimodale}
+
+Il messaggio inviato al modello è composto da un messaggio di sistema e da un messaggio utente con parti di testo e immagini alternate.
+\begin{itemize}
+  \item Il \textbf{messaggio di sistema} chiede di rispondere in italiano usando \emph{solo} il contesto, di citare le fonti tra parentesi quadre ([1], [B1]) subito dopo l'informazione usata, di segnalare quando un'opera ha un'attribuzione derivata o incerta e di dichiarare quando il contesto non basta.
+  \item Il \textbf{contesto} contiene le 5 schede numerate da [1] a [5] (titolo, autore, data, attribuzione, istituzione, link, testo) e i 2 frammenti di biografia numerati [B1] e [B2].
+  \item Seguono le \textbf{immagini} delle prime 3 opere, con l'indicazione di quale opera corrisponde a ciascuna immagine. Le immagini sono ridotte a 512 pixel e ricodificate in JPEG, per contenere il numero di token e garantire un formato valido.
+\end{itemize}
+
+\begin{lstlisting}[caption={Costruzione del messaggio multimodale (estratto).}]
+parts.append({"type": "text", "text": f"CONTESTO\n{contesto}\n\nLe immagini che seguono ..."})
+for d in fonti[:MAX_IMAGES_LLM]:
+    parts.append({"type": "image_url",
+                  "image_url": {"url": f"data:image/jpeg;base64,{image_b64(d.metadata['immagine'])}"}})
+parts.append({"type": "text", "text": f"DOMANDA: {x['domanda']}"})
+return [SystemMessage(SYSTEM), HumanMessage(content=parts)]
+\end{lstlisting}
+
+La catena completa in LCEL è:
+\begin{lstlisting}[caption={La catena in LCEL.}]
+retrieval = RunnableParallel(testi=ret_testi, immagini=ret_immagini,
+                             bio=ret_bio, domanda=RunnablePassthrough()) | RunnableLambda(fuse)
+chain = retrieval | RunnablePassthrough.assign(
+    risposta=RunnableLambda(messages) | llm | StrOutputParser())
+\end{lstlisting}
+\texttt{RunnablePassthrough.assign} aggiunge la risposta al dizionario prodotto dal retrieval, così l'output contiene sia la risposta sia le fonti con le miniature, da mostrare all'utente.
+
+\section{Domanda a partire da un'immagine}
+
+Se l'utente fornisce un'immagine, il retrieval è diverso: l'immagine viene codificata con il CLIP per immagini e confrontata con la collezione \texttt{immagini}; per i due artisti più presenti tra le opere trovate si recupera un frammento di biografia. Il prompt contiene prima l'immagine dell'utente, poi le schede e le immagini delle opere simili; la domanda predefinita chiede di riconoscere l'opera, l'artista o la scuola confrontandola con le opere del contesto.
+
+\section{Il modello generativo}
+
+Il modello è \textbf{Gemma 3} da 4 miliardi di parametri~\cite{gemma2025gemma3}, eseguito localmente con Ollama in versione quantizzata (3,3 GB). È stato scelto perché:
+\begin{itemize}
+  \item accetta \textbf{immagini} in ingresso;
+  \item è abbastanza piccolo da girare su CPU con 15 GB di RAM;
+  \item è gratuito e funziona senza connessione, senza inviare i dati a un servizio esterno.
+\end{itemize}
+La temperatura è 0,2, per risposte poco creative, e il contesto massimo 8\,192 token. Il modello si può cambiare con un'opzione, per esempio con \texttt{qwen2.5vl:7b}, più accurato ma più lento.
+
+
+% ==================================================================
+\chapter{Valutazione}
+\label{cap:valutazione}
+% ==================================================================
+
+La valutazione (\texttt{5\_valutazione.py}) misura separatamente le due componenti: la qualità del \textbf{retrieval}, in modo automatico, e la qualità delle \textbf{risposte}, con controlli automatici e una revisione manuale.
+
+\section{Insieme di test e metriche}
+
+Non esiste un insieme di domande e risposte di riferimento per questo corpus. Si è quindi scritto a mano un insieme di \textbf{32 domande} (\texttt{test\_set.json}), ciascuna con l'artista o gli artisti attesi:
+\begin{itemize}
+  \item 20 domande \textbf{fattuali}, che nominano un'opera o un ciclo preciso (``Il Giudizio Universale della Cappella Sistina'', ``Le Carceri d'invenzione'');
+  \item 12 domande \textbf{visive}, che descrivono l'aspetto delle opere senza nominarle (``Paesaggi selvaggi con rocce, alberi spezzati e banditi'', ``Piazze metafisiche deserte con manichini e portici'').
+\end{itemize}
+Un'opera recuperata è considerata \emph{rilevante} se appartiene a uno degli artisti attesi. È un criterio semplificato: dice se il sistema ha trovato l'artista giusto, non l'opera esatta. Si usano tre metriche classiche dell'information retrieval, calcolate sulle prime 10 opere:
+\begin{equation}
+  \mathrm{Hit@}k = \frac{1}{|Q|} \sum_{q \in Q} \mathbb{1}\left[\mathrm{rank}_q \le k\right]
+  \qquad
+  \mathrm{MRR} = \frac{1}{|Q|} \sum_{q \in Q} \frac{1}{\mathrm{rank}_q}
+\end{equation}
+dove $\mathrm{rank}_q$ è la posizione della prima opera rilevante per la domanda $q$ (e $1/\mathrm{rank}_q = 0$ se non ce n'è nessuna tra le prime 10). Hit@1 dice quanto spesso la prima opera è giusta, Hit@5 quanto spesso c'è un'opera giusta tra le 5 che arrivano al modello, MRR premia le opere giuste in posizioni alte.
+
+\section{Testo, immagini o entrambi}
+
+\begin{table}[H]
+\centering
+\caption{Retrieval con il solo testo, con le sole immagini e con la fusione RRF.}
+\label{tab:retrieval}
+\begin{tabular}{l l r r r}
+\toprule
+Domande & Retrieval & Hit@1 & Hit@5 & MRR@10 \\
+\midrule
+Tutte (32) & testo & 0,375 & 0,531 & 0,433 \\
+ & immagini & 0,219 & 0,344 & 0,273 \\
+ & \textbf{fusione} & \textbf{0,375} & \textbf{0,625} & \textbf{0,459} \\
+\midrule
+Fattuali (20) & testo & 0,450 & 0,650 & 0,518 \\
+ & immagini & 0,150 & 0,200 & 0,163 \\
+ & fusione & 0,450 & 0,650 & 0,512 \\
+\midrule
+Visive (12) & testo & 0,250 & 0,333 & 0,290 \\
+ & immagini & 0,333 & 0,583 & 0,456 \\
+ & fusione & 0,250 & 0,583 & 0,371 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{valutazione_retrieval.png}
+\caption{Confronto dei tre tipi di retrieval su tutte le 32 domande.}
+\label{fig:retrieval}
+\end{figure}
+
+I risultati (tabella~\ref{tab:retrieval} e figura~\ref{fig:retrieval}) mostrano che le due modalità sono \textbf{complementari}:
+\begin{itemize}
+  \item sulle domande \textbf{fattuali} vince il testo (Hit@5 0,65 contro 0,20): il nome di un'opera si trova nel titolo della scheda, non nell'immagine;
+  \item sulle domande \textbf{visive} vincono le immagini (Hit@5 0,58 contro 0,33): ``dinamismo e velocità nella pittura futurista'' trova Balla solo guardando le immagini, perché le schede di Balla non contengono quelle parole;
+  \item la \textbf{fusione} mantiene il risultato migliore in entrambi i casi per Hit@5 e ottiene il Hit@5 complessivo più alto (0,625). Su Hit@1 e MRR delle domande visive resta però sotto le sole immagini, perché quando i due retriever non sono d'accordo la RRF alterna i loro risultati e la prima posizione va spesso al retriever testuale.
+\end{itemize}
+
+\section{Analisi degli errori del retrieval}
+
+Il dettaglio per domanda (\texttt{tables/valutazione\_dettaglio\_domande.csv}) mostra tre cause principali di errore.
+\begin{itemize}
+  \item \textbf{L'opera c'è, ma il retriever denso non la trova.} È la causa più frequente e la meno ovvia. Cercando i titoli nel corpus si trovano quasi tutte le opere delle domande fallite: la Scuola di Atene come tre arazzi intitolati ``L'École d'Athènes'', la Madonna dal collo lungo come ``Madonna mit dem langen Hals'', il Cristo morto come ``The Dead Christ'', l'Estasi di Santa Teresa addirittura con il titolo italiano ``Estasi di santa Teresa d'Avila'', il soffitto di Würzburg come ``Ceiling fresco in the Kaisersaal of the Würzburger Residenz''. Nessuna di queste schede compare tra le prime 10. Un embedding denso rappresenta il significato complessivo di un documento: tra migliaia di Madonne, Cristi deposti e soffitti affrescati, la corrispondenza esatta del nome di un'opera pesa poco, soprattutto se il titolo è in un'altra lingua. È il caso tipico in cui una ricerca per parole chiave (per esempio BM25) funziona meglio di quella semantica, e suggerisce un retrieval ibrido (sezione sugli sviluppi).
+  \item \textbf{Il soggetto domina sull'autore.} Per ``L'Assunzione della Vergine nella cupola del Duomo di Parma'' il retriever testuale trova assunzioni e cupole di Tiepolo, non il dettaglio dell'Assunzione di Correggio presente nel corpus: l'embedding cattura il soggetto iconografico, che è condiviso da molti artisti.
+  \item \textbf{I concetti stilistici non sono nelle schede.} Domande come ``ritratti di viaggiatori inglesi del Grand Tour'' (Batoni) o ``piazze metafisiche'' (de Chirico) richiederebbero di sapere chi erano i viaggiatori ritratti o di riconoscere uno stile con pochissimi esempi nel corpus (de Chirico ha 12 opere).
+\end{itemize}
+
+\section{Ricerca da immagine a immagine}
+
+Per valutare la ricerca per immagine si è usato un test \emph{leave-one-out}: per 300 opere scelte a caso, tra gli artisti con almeno 5 opere, si cerca con l'immagine dell'opera escludendo l'opera stessa, e si considera rilevante un'altra opera dello \textbf{stesso artista}.
+
+\begin{table}[H]
+\centering
+\caption{Ricerca immagine $\rightarrow$ immagine: un'altra opera dello stesso artista tra le prime $k$.}
+\label{tab:img2img}
+\begin{tabular}{l r r r}
+\toprule
+Test & Hit@1 & Hit@5 & MRR@10 \\
+\midrule
+Immagine $\rightarrow$ immagine (300 opere) & 0,500 & 0,693 & 0,583 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In metà dei casi l'opera più simile è dello stesso artista e nel 69\% dei casi ce n'è una tra le prime cinque. Il risultato va letto con cautela: una parte del successo viene da serie omogenee (per esempio le vedute incise di Canaletto o le Carceri di Piranesi, simili tra loro anche per formato e tecnica), mentre per i dipinti il modello riconosce più facilmente il genere che l'autore (figura~\ref{fig:esempio_immagine}).
+
+\section{Le risposte generate}
+
+Per sei domande fattuali si è eseguita la catena completa. Le risposte, con le fonti, sono in \texttt{tables/risposte\_generate.md}. Sono stati misurati automaticamente il tempo di risposta, la presenza di citazioni valide (cioè riferite a fonti effettivamente presenti nel contesto) e la presenza del nome dell'artista atteso.
+
+\begin{table}[H]
+\centering
+\caption{Controlli automatici sulle risposte generate da \texttt{gemma3:4b}.}
+\label{tab:generazione}
+\begin{tabularx}{\textwidth}{Y r r c c}
+\toprule
+Domanda & Secondi & Citazioni & Citazioni valide & Artista nominato \\
+\midrule
+Chi ha dipinto la Scuola di Atene? & 108 & 2 & sì & sì \\
+Studi anatomici e disegni di Leonardo & 124 & 8 & sì & sì \\
+Il Giudizio Universale della Cappella Sistina & 123 & 5 & sì & sì \\
+Le Carceri d'invenzione & 131 & 16 & sì & sì \\
+Affreschi nella Cappella degli Scrovegni & 124 & 4 & sì & sì \\
+La Madonna Sistina & 118 & 14 & sì & sì \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Il tempo medio è di \textbf{121 secondi} per risposta, quasi tutto speso dal modello per leggere le tre immagini; una domanda per immagine ne richiede circa 150. Tutte le risposte citano solo fonti esistenti e nominano l'artista atteso. I controlli automatici, però, non bastano: la revisione manuale delle risposte mostra errori che nessuna delle due metriche rileva.
+\begin{itemize}
+  \item \textbf{Contesto sbagliato, risposta contraddittoria.} Per la Scuola di Atene, che il retrieval non ha trovato (è nel corpus solo come arazzi con il titolo francese), il modello scrive correttamente che l'ha dipinta Raffaello, citando una biografia, e subito dopo che ``più precisamente'' l'ha dipinta Giorgio de Chirico, mescolando un frammento della biografia di de Chirico. Invece di dichiarare che il contesto non basta, come chiede il prompt, il modello cerca di usarlo comunque.
+  \item \textbf{Dettagli inventati.} Il modello colloca l'Herzog Anton Ulrich Museum a Lipsia (è a Braunschweig), definisce Mantegna un artista ``del XVIII secolo'' e descrive la scena di Gioacchino cacciato dal tempio di Giotto come ``l'espulsione di Giacobbe da parte di suo padre Etano''. Sono \emph{allucinazioni}~\cite{ji2023hallucination}: informazioni plausibili che non vengono dal contesto, ma dalla conoscenza imperfetta di un modello piccolo.
+  \item \textbf{Elenco invece di risposta.} Quando le fonti sono eterogenee, il modello tende a descrivere le cinque opere una per una invece di rispondere alla domanda; per la Madonna Sistina l'unica scheda pertinente è la quinta, e la risposta arriva solo in fondo.
+  \item \textbf{Uso corretto delle immagini e delle attribuzioni.} Nelle risposte su Leonardo e sul Giudizio Universale il modello descrive in modo pertinente il contenuto delle immagini (uno studio anatomico di testa e spalle, un dettaglio dei dannati) e riporta che l'attribuzione è ``derivata o incerta'' quando la scheda lo indica.
+\end{itemize}
+
+In sintesi, quando il retrieval porta le schede giuste le risposte sono generalmente corrette, citate e arricchite dalla lettura delle immagini; quando non le porta, il modello da 4 miliardi di parametri non è abbastanza affidabile da riconoscerlo.
+
+
+% ==================================================================
+\chapter{Conclusioni}
+% ==================================================================
+
+Il progetto ha realizzato un sistema RAG multimodale completo sulla storia dell'arte italiana, eseguito interamente su un portatile senza GPU e con strumenti gratuiti: 8\,140 opere di 65 artisti, provenienti da 96 istituzioni di 25 paesi, e 698 frammenti di biografia, interrogabili in italiano con domande testuali o con immagini.
+
+Quattro risultati meritano di essere sottolineati.
+\begin{itemize}
+  \item \textbf{La scelta dell'ambito è un problema di dati, non solo di dimensione.} Il filtro più ovvio (il paese) avrebbe prodotto un corpus di fotografie d'archivio moderne; partire dagli artisti e verificare ogni record con gli identificatori di autorità ha prodotto un corpus coerente con l'obiettivo, eliminando il 12\% di record di omonimi.
+  \item \textbf{Testo e immagini sono complementari.} Le domande fattuali si risolvono con il testo, quelle visive con le immagini; la fusione RRF ottiene il Hit@5 più alto (0,625) senza dover scegliere a priori quale modalità usare.
+  \item \textbf{Il retrieval denso fatica con i nomi propri.} Molte opere famose sono nel corpus ma non vengono trovate quando la domanda le nomina, soprattutto se il titolo della scheda è in un'altra lingua.
+  \item \textbf{Il generatore è l'anello debole.} Un modello da 4 miliardi di parametri su CPU legge le immagini e cita le fonti, ma richiede due minuti per risposta e, con un contesto non pertinente, mescola le fonti invece di ammettere di non sapere.
+\end{itemize}
+
+\section{Limiti}
+\begin{itemize}
+  \item Il corpus è \textbf{sbilanciato}: l'Albertina fornisce il 43\% delle opere, l'Ottocento e il Novecento sono quasi assenti per ragioni di diritto d'autore, molte opere celebri sono presenti solo come stampe, fotografie o dettagli.
+  \item Due schede su tre non hanno descrizione; l'anno è ricostruito con un'euristica e talvolta indica l'inizio di un intervallo.
+  \item L'insieme di test è piccolo (32 domande) e scritto dagli stessi autori del sistema; il criterio di rilevanza (l'artista, non l'opera) è semplificato.
+  \item La valutazione delle risposte è limitata a sei domande, a causa del tempo di generazione su CPU.
+\end{itemize}
+
+\section{Sviluppi possibili}
+\begin{itemize}
+  \item \textbf{Un retrieval ibrido}: aggiungere alla ricerca semantica una ricerca per parole chiave (BM25) sui titoli e sulle schede, fusa con la stessa RRF, per trovare le opere citate per nome che oggi il retriever denso perde (Scuola di Atene, Madonna dal collo lungo, Cristo morto).
+  \item \textbf{Un generatore più capace}: un modello vision più grande (per esempio \texttt{qwen2.5vl:7b}) o, avendo una GPU, uno da 12 miliardi di parametri, per ridurre le allucinazioni e i tempi.
+  \item \textbf{Un passo di verifica}: chiedere al modello, prima di rispondere, se il contesto contiene davvero l'informazione richiesta, oppure filtrare le fonti con una soglia di similarità, per rispondere ``non lo so'' quando il retrieval fallisce.
+  \item \textbf{Un re-ranker} (\emph{cross-encoder}) dopo la fusione, che riordini le opere confrontando direttamente domanda e scheda, e una fusione pesata in base al tipo di domanda.
+  \item \textbf{Arricchire le schede}: generare con il modello vision una descrizione testuale di ogni immagine e indicizzarla, così da rendere ricercabile nel testo anche ciò che oggi è solo nell'immagine.
+  \item \textbf{Ampliare il corpus} con altri artisti o un limite più alto per artista: il portatile gestisce senza problemi un corpus due o tre volte più grande, perché il costo dell'indicizzazione cresce linearmente e quello delle risposte non dipende dalla dimensione del corpus.
+\end{itemize}
+
+\bibliographystyle{unsrt}
+\bibliography{bibl}
+
+\end{document}
