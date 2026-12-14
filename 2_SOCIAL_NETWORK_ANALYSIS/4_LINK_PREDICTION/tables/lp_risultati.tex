@@ -1,0 +1,17 @@
+\begin{table}[H]
+\centering
+\caption{Link prediction: ROC-AUC e Average Precision sul test (in grassetto il migliore)}
+\label{tab:lp_risultati}
+\begin{tabular}{l r r}
+\toprule
+Metodo & AUC & AP \\
+\midrule
+Common Neighbors & \num{0.863} & \num{0.859} \\
+Jaccard & \num{0.814} & \num{0.735} \\
+Adamic--Adar & \num{0.870} & \num{0.877} \\
+Resource Allocation & \num{0.870} & \num{0.878} \\
+Preferential Attachment & \textbf{0{,}943} & \textbf{0{,}948} \\
+Node2Vec (coseno) & \num{0.731} & \num{0.752} \\
+\bottomrule
+\end{tabular}
+\end{table}

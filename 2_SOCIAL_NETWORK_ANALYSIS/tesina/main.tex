@@ -1483,6 +1483,266 @@ La Figura~\ref{fig:st_rete} riassume visivamente i risultati del capitolo:
 \chapter{Link Prediction nei Grafi}
 \label{cap:link_prediction}
 
+\section{Introduzione}
+\label{sec:lp_intro}
+
+I capitoli precedenti hanno descritto la rete così com'è. Questo capitolo affronta un problema
+diverso, la \textbf{link prediction}: dato un grafo osservato, stimare quali coppie di nodi
+\emph{non collegate} hanno più probabilità di formare un legame~\cite{liben2007link}. Nella rete
+studiata, la domanda che ci si pone è: tra le coppie di sviluppatori GitHub che oggi non si seguono
+reciprocamente, quali hanno più probabilità di farlo?
+
+Il capitolo descrive il protocollo con cui si misura la qualità delle previsioni
+(Sezione~\ref{sec:lp_protocollo}), gli indici di similarità basati sulla struttura del grafo
+(Sezione~\ref{sec:lp_indici}), gli embedding Node2Vec (Sezione~\ref{sec:lp_node2vec}), il
+confronto dei risultati (Sezione~\ref{sec:lp_confronto}) e un esempio di raccomandazioni a utenti
+reali (Sezione~\ref{sec:lp_raccomandazioni}).
+
+\subsection{Librerie utilizzate}
+Il codice è nel notebook \texttt{link\_prediction.ipynb} (cartella \texttt{4\_LINK\_PREDICTION}).
+Sono state usate le seguenti librerie:
+\begin{itemize}
+  \item \textbf{NetworkX}~\cite{hagberg2008networkx}: costruzione del grafo e calcolo degli indici;
+  \item \textbf{gensim}: addestramento del modello Skip-gram per Node2Vec;
+  \item \textbf{scikit-learn}: calcolo di AUC e Average Precision;
+  \item \textbf{NumPy}, \textbf{pandas} e \textbf{Matplotlib}: calcoli, tabelle e grafici.
+\end{itemize}
+Tutti i passaggi casuali usano lo stesso seed, quindi i risultati sono riproducibili.
+
+% ------------------------------------------------------------
+\section{Il problema e il protocollo di valutazione}
+\label{sec:lp_protocollo}
+
+Il dataset è una fotografia statica della rete: non ci sono date sugli archi, quindi non esiste un
+``futuro'' con cui confrontare le previsioni. Calcolare i punteggi sul grafo completo e verificare
+quali archi esistono già non misurerebbe nulla, perché ogni metodo conoscerebbe già la risposta.
+
+Di conseguenza la scelta più adatta è quella di \textbf{simulare il futuro} nascondendo una parte degli archi veri, in particolare:
+\begin{itemize}
+  \item si nascondono il \SI{10}{\percent} degli archi di $G$ (\num{28900} archi), senza mai toccare
+        gli archi di un \textbf{albero di copertura}, così il grafo che resta, $G_{obs}$, è ancora
+        connesso e non ha nodi isolati, per un totale di \num{260103} archi;
+  \item \textbf{tutti i punteggi sono calcolati solo su $G_{obs}$}: gli archi nascosti non sono mai
+        visti dai metodi;
+  \item gli archi nascosti sono gli esempi \textbf{positivi}; si aggiungono altrettante coppie di
+        nodi scelte a caso che non sono archi di $G$, gli esempi \textbf{negativi}
+        (\num{28900} positivi e \num{28900} negativi).
+\end{itemize}
+Un metodo funziona bene se assegna punteggi più alti ai positivi che ai negativi. Si usano due
+metriche:
+\begin{itemize}
+  \item \textbf{ROC-AUC}: probabilità che un positivo scelto a caso riceva un punteggio maggiore di
+        un negativo scelto a caso ($0{,}5$ equivale al caso, $1$ a una previsione perfetta);
+  \item \textbf{Average Precision (AP)}: area sotto la curva precision--recall; è alta quando i
+        positivi stanno in cima alla classifica.
+\end{itemize}
+Nella rete reale le coppie non collegate sono circa \num{2500} volte più numerose degli archi. il rapporto 1:1
+è una semplificazione che rende più
+semplice il confronto tra i metodi (l'AUC non ne risente, l'AP sì).
+
+Prima di guardare i risultati conviene notare una differenza tra le due classi. Nel test i
+positivi hanno un grado mediano (in $G_{obs}$) del nodo meno connesso della coppia pari a \num{17},
+contro \num{3} dei negativi, e il \SI{78.2}{\percent} dei positivi ha almeno un vicino in comune,
+contro l'\SI{11.5}{\percent} dei negativi. Il problema è quindi relativamente facile: due nodi a
+caso sono quasi sempre lontani e con pochi contatti.
+
+% ------------------------------------------------------------
+\section{Indici di similarità topologica}
+\label{sec:lp_indici}
+
+Gli indici assegnano a ogni coppia $(u,v)$ un punteggio calcolato solo dalla struttura di $G_{obs}$.
+Si indica con $\Gamma(x)$ l'insieme dei vicini di $x$ e con $k_x=\lvert\Gamma(x)\rvert$ il suo grado.
+Gli indici basati sui vicini si fondano sulla \emph{triadic closure}: gli amici dei miei amici
+tendono a diventare miei amici (si veda il clustering del Capitolo~\ref{cap:analisi_dataset}).
+\begin{align}
+  \mathrm{CN}(u,v) &= \lvert\Gamma(u)\cap\Gamma(v)\rvert \\
+  \mathrm{JC}(u,v) &= \frac{\lvert\Gamma(u)\cap\Gamma(v)\rvert}{\lvert\Gamma(u)\cup\Gamma(v)\rvert} \\
+  \mathrm{AA}(u,v) &= \sum_{w\in\Gamma(u)\cap\Gamma(v)} \frac{1}{\log k_w} \\
+  \mathrm{RA}(u,v) &= \sum_{w\in\Gamma(u)\cap\Gamma(v)} \frac{1}{k_w} \\
+  \mathrm{PA}(u,v) &= k_u\cdot k_v
+\end{align}
+\begin{itemize}
+  \item \textbf{Common Neighbors} (CN) conta gli amici in comune.
+  \item \textbf{Jaccard} (JC) normalizza CN sull'unione dei due vicinati.
+  \item \textbf{Adamic--Adar} (AA) e \textbf{Resource Allocation} (RA) pesano ogni vicino in comune
+        con l'inverso del suo grado: un amico in comune poco connesso è un indizio più forte di un
+        hub.
+  \item \textbf{Preferential Attachment} (PA) ignora i vicini e usa solo il grado: i nodi con molti
+        collegamenti ne attraggono altri.
+\end{itemize}
+Gli indici sono calcolati con le funzioni di NetworkX (\texttt{common\_neighbors},
+\texttt{jaccard\_coefficient}, \texttt{adamic\_adar\_index}, \texttt{resource\_allocation\_index},
+\texttt{preferential\_attachment}).
+
+% ------------------------------------------------------------
+\section{Node2Vec}
+\label{sec:lp_node2vec}
+
+Gli indici usano solo il vicinato immediato. \textbf{Node2Vec}~\cite{grover2016node2vec} apprende
+invece un vettore $\mathbf{z}_u\in\mathbb{R}^{d}$ per ogni nodo, in modo che nodi che compaiono
+vicini nelle camminate casuali abbiano vettori simili:
+\begin{enumerate}
+  \item si generano molte camminate casuali su $G_{obs}$;
+  \item le camminate sono trattate come ``frasi'' e si addestra un modello \textbf{Skip-gram} per
+        ottenere i vettori;
+  \item la probabilità di un arco $(u,v)$ si stima con la \textbf{similarità coseno} tra
+        $\mathbf{z}_u$ e $\mathbf{z}_v$.
+\end{enumerate}
+Si usano $d=64$ dimensioni, \num{10} camminate per nodo di lunghezza \num{40}, finestra di \num{5}
+e \num{2} epoche. Le camminate sono uniformi (parametri $p=q=1$ di Node2Vec) e sono generate con
+un codice vettorizzato proprio, perché con hub fino a \num{9458} vicini il pacchetto
+\texttt{node2vec} richiede troppa memoria. L'embedding è addestrato \textbf{solo su $G_{obs}$}.
+
+% ------------------------------------------------------------
+\section{Confronto tra i metodi}
+\label{sec:lp_confronto}
+
+La Tabella~\ref{tab:lp_risultati} riporta i risultati sul test.
+
+\input{../4_LINK_PREDICTION/tables/lp_risultati.tex}
+
+La Figura~\ref{fig:lp_roc} mostra le curve ROC e la Figura~\ref{fig:lp_confronto} confronta AUC e AP
+dei sei metodi.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\textwidth]{../4_LINK_PREDICTION/figures/lp_roc.png}
+  \caption{Curve ROC sul test; tra parentesi l'AUC}
+  \label{fig:lp_roc}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{../4_LINK_PREDICTION/figures/lp_confronto_metodi.png}
+  \caption{AUC e Average Precision dei sei metodi sul test; la linea tratteggiata indica il caso}
+  \label{fig:lp_confronto}
+\end{figure}
+
+I risultati principali sono i seguenti.
+\begin{itemize}
+  \item \textbf{Preferential Attachment è il metodo migliore} (AUC \num{0.943}, AP \num{0.948}).
+        Il risultato è coerente con la differenza di grado vista nella Sezione~\ref{sec:lp_protocollo}:
+        i negativi, scelti a caso, hanno pochi contatti, mentre gli archi nascosti coinvolgono nodi
+        molto connessi, e il solo grado basta a separarli. Va letto come un limite del test e non
+        solo come un pregio del metodo.
+  \item \textbf{Gli indici basati sui vicini} hanno risultati inferiori a PA. Adamic--Adar e
+        Resource Allocation (AUC \num{0.870}) superano di poco Common Neighbors (\num{0.863}), quindi
+        pesare i vicini in comune in base al loro grado aiuta, ma l'effetto è piccolo. C'è inoltre un limite di fondo, infatti, il 21,8\% degli archi nascosti non ha alcun vicino in comune in $G_{obs}$. A questi archi gli indici basati sui vicini danno punteggio zero, lo stesso della maggior parte dei negativi, e quindi non riescono a distinguerli.
+        %Il
+        %\SI{21.8}{\percent} degli archi nascosti non ha alcun vicino in comune in $G_{obs}$: questi
+        %archi gli indici basati sui vicini assegnano punteggio zero, come alla maggior parte dei negativi.
+  \item \textbf{Jaccard} (AUC \num{0.814}) va peggio di Common Neighbors. Una causa plausibile è che
+        normalizza sul numero di vicini e quindi penalizza i nodi molto connessi, che sono quelli
+        coinvolti negli archi nascosti.
+  \item \textbf{Node2Vec con similarità coseno} è il metodo meno accurato (AUC \num{0.731}), probabilmente perché l'embedding riassume il vicinato di ogni nodo
+        in soli $64$ numeri e perde informazioni che gli indici usano direttamente.
+  %\textbf{Node2Vec con similarità coseno} è il metodo meno accurato (AUC \num{0.731}), pur
+        %restando sopra il caso: l'embedding comprime il vicinato in $64$ numeri e perde
+        %informazione che gli indici usano direttamente.
+\end{itemize}
+
+% ------------------------------------------------------------
+\section{Raccomandare nuovi collegamenti}
+\label{sec:lp_raccomandazioni}
+
+Le sezioni precedenti servivano a confrontare i metodi, si sono nascosti alcuni archi veri e si è
+misurato quanto bene ciascun metodo riuscisse a ritrovarli. Quel test non produce però alcun
+suggerimento per un utente. In questa sezione si mostra come si usano i punteggi nella pratica per proporre a uno sviluppatore con chi collegarsi.
+
+\subsection{Come si ottengono i suggerimenti}
+Nell'uso reale non si nasconde nulla, infatti, i punteggi si calcolano sul grafo completo $G$. Per un utente
+$u$ si procede nel modo seguente:
+\begin{enumerate}
+  \item si prendono come \textbf{candidati} i nodi a distanza 2 da $u$, cioè gli amici dei suoi
+        amici che non sono già suoi contatti, perché sono gli unici ad avere vicini in comune con $u$;
+  \item si assegna a ogni candidato il punteggio di \textbf{Resource Allocation};
+  \item si propongono i candidati con il punteggio più alto.
+\end{enumerate}
+Si usa Resource Allocation e non Preferential Attachment, pur essendo quest'ultimo il migliore nel
+confronto, perché PA dipende solo dal grado e suggerirebbe a tutti gli stessi utenti molto
+popolari. Resource Allocation tiene conto dei vicini in comune, quindi i suggerimenti dipendono
+dai contatti di ciascun utente. Tra gli indici basati sui vicini ha inoltre uno dei risultati
+migliori (AUC \num{0.870}).
+
+\subsection{Un esempio}
+Come esempio si considerano due utenti con grado 20, uno della classe web
+(\texttt{logeshpaul}) e uno della classe ML (\texttt{deepika087}). I primi suggerimenti sono:
+\begin{itemize}
+  \item per \texttt{logeshpaul}: \texttt{nelsonic} (grado \num{1924}, \num{5} vicini in comune),
+        \texttt{rfthusn} (grado \num{2343}, \num{5} vicini) e \texttt{joshwcomeau} (grado \num{179},
+        \num{5} vicini);
+  \item per \texttt{deepika087}: \texttt{kamranahmedse} (grado \num{785}, \num{7} vicini in comune),
+        \texttt{donnemartin} (grado \num{572}, \num{5} vicini) e \texttt{mayank408} (grado \num{13},
+        \num{2} vicini), quest'ultimo uno sviluppatore ML.
+\end{itemize}
+La Figura~\ref{fig:lp_raccomandazioni} mostra, per ciascuno dei due utenti, i suoi contatti, i
+primi otto suggerimenti (nodi più grandi, con il nome dell'utente) e i collegamenti proposti
+(archi rossi tratteggiati). Quasi tutti i suggerimenti sono della classe web, anche per l'utente
+ML, e alcuni sono utenti con molti contatti. Il motivo è che nella rete pochi nodi raccolgono
+moltissimi legami, quindi sono vicini in comune di molti utenti e compaiono spesso nelle
+classifiche.
+
+I suggerimenti non possono essere verificati, sono collegamenti che oggi non esistono e non vi è
+una \emph{ground truth} con cui confrontarli. L'esempio ha quindi solo valore illustrativo e mostra
+come si usa un metodo. L'accuratezza dei metodi è già stata misurata nella
+Sezione~\ref{sec:lp_confronto}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{../4_LINK_PREDICTION/figures/lp_raccomandazioni.png}
+  \caption{Sottografo dei suggerimenti per i due utenti di esempio: sviluppatori web in blu, ML in arancione; gli archi rossi tratteggiati sono i collegamenti proposti con Resource Allocation, quelli grigi i collegamenti esistenti tra i nodi mostrati}
+  \label{fig:lp_raccomandazioni}
+\end{figure}
+
+% La valutazione serve a confrontare i metodi; nell'uso reale i punteggi si calcolano sul grafo
+% completo $G$ e si propongono le coppie non collegate col punteggio più alto. Per un utente $u$ i
+% candidati sono i nodi a distanza 2, ordinati per Resource Allocation. Come esempio si considerano
+% due utenti con grado 20, uno web (\texttt{logeshpaul}) e uno ML (\texttt{deepika087}). I primi
+% suggerimenti sono:
+% \begin{itemize}
+%   \item per \texttt{logeshpaul}: \texttt{nelsonic} (grado \num{1924}, \num{5} vicini in comune),
+%         \texttt{rfthusn} (\num{2343}, \num{5}) e \texttt{joshwcomeau} (\num{179}, \num{5});
+%   \item per \texttt{deepika087}: \texttt{kamranahmedse} (grado \num{785}, \num{7} vicini in comune),
+%         \texttt{donnemartin} (\num{572}, \num{5}) e \texttt{mayank408} (\num{13}, \num{2}),
+%         quest'ultimo uno sviluppatore ML.
+% \end{itemize}
+% La Figura~\ref{fig:lp_raccomandazioni} mostra, per ciascuno dei due utenti, i suoi contatti, i
+% primi otto suggerimenti (nodi più grandi, con il nome dell'utente) e i collegamenti proposti
+% (archi rossi tratteggiati). I suggerimenti sono quasi tutti hub molto connessi e della classe web,
+% anche per l'utente ML. Non c'è una verità con cui confrontarli, quindi l'esempio è solo
+% illustrativo.
+
+% \begin{figure}[H]
+%   \centering
+%   \includegraphics[width=\textwidth]{../4_LINK_PREDICTION/figures/lp_raccomandazioni.png}
+%   \caption{Sottografo dei suggerimenti per i due utenti di esempio: sviluppatori web in blu, ML in arancione; gli archi rossi tratteggiati sono i collegamenti proposti con Resource Allocation, quelli grigi i collegamenti esistenti tra i nodi mostrati}
+%   \label{fig:lp_raccomandazioni}
+% \end{figure}
+
+% ------------------------------------------------------------
+\section{Conclusioni}
+\label{sec:lp_conclusioni}
+
+\begin{itemize}
+  \item Le previsioni sono state valutate nascondendo il \SI{10}{\percent} degli archi (mai quelli di un
+        albero di copertura) e calcolando ogni punteggio solo sul grafo rimasto.
+  \item \textbf{Preferential Attachment} è il metodo migliore (AUC \num{0.943}), perché sfrutta la
+        differenza di grado tra archi veri e coppie casuali. Gli indici basati sui vicini
+        (AUC \num{0.81}-\num{0.87}) sono meno accurati ma più interpretabili.
+  \item \textbf{Node2Vec} con similarità coseno (AUC \num{0.731}) è il meno accurato tra i metodi
+        considerati.
+\end{itemize}
+
+\paragraph{Limiti}
+\begin{itemize}
+  \item Il dataset è statico: nascondere archi simula la previsione ma non cattura l'evoluzione
+        temporale reale.
+  \item I negativi sono coppie scelte a caso, quindi il test è facile. Con negativi più difficili
+        (per esempio coppie con almeno un vicino in comune) la graduatoria potrebbe cambiare.
+  \item Il rapporto 1:1 tra positivi e negativi è una semplificazione, e i risultati vengono da un
+        solo split e un solo seed.
+  \item I parametri di Node2Vec sono fissati e non ottimizzati.
+\end{itemize}
 
 \chapter{CONCLUSIONI}
 
