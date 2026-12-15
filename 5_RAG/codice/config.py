@@ -40,7 +40,9 @@ USER_AGENT = "DataScienceRAG/0.1 (progetto universitario; python-requests)"
 TEXT_EMB_MODEL = "intfloat/multilingual-e5-base"
 CLIP_IMAGE_MODEL = "sentence-transformers/clip-ViT-B-32"
 CLIP_TEXT_MODEL = "sentence-transformers/clip-ViT-B-32-multilingual-v1"
-LLM_MODEL = os.getenv("RAG_LLM_MODEL", "gemma3:4b")
+# gemma3:12b richiede una GPU (circa 6 s per risposta su RTX 5080); su sola CPU usare
+# RAG_LLM_MODEL=gemma3:4b (circa 2 minuti per risposta)
+LLM_MODEL = os.getenv("RAG_LLM_MODEL", "gemma3:12b")
 LLM_NUM_CTX = 8192
 OLLAMA_URL = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 
@@ -51,6 +53,8 @@ K_FUSED = 5           # record passati all'LLM
 K_BIO = 2             # frammenti di biografia passati all'LLM
 MAX_IMAGES_LLM = 3
 RRF_K = 60
+# peso di ciascuna classifica nella fusione RRF (scelto con 5_valutazione.py)
+RRF_WEIGHTS = {"testo": 1.0, "immagini": 1.0, "bm25": 1.0}
 
 # --- Artisti ----------------------------------------------------------------------
 # chiave -> nome canonico, varianti cercate nel campo "who", anno di nascita

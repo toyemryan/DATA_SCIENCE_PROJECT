@@ -1,9 +1,10 @@
 """Catena RAG multimodale (LangChain LCEL + Chroma + Ollama).
 
 Domanda testuale:
-    ┌ retriever testi (e5)  su opere ─┐
-    ├ retriever immagini (CLIP testo→immagine) ─┼→ fusione RRF per record → prompt + immagini → LLM vision
-    └ retriever biografie (e5) ───────┘
+    ┌ retriever testi (e5) su opere ──────────────────────┐
+    ├ retriever immagini (CLIP testo→immagine) ───────────┤→ fusione RRF pesata per record
+    ├ BM25 su domanda + traduzioni (it, en, fr, de, nl) ──┘     → prompt + immagini → LLM vision
+    └ retriever biografie (e5) ───────────────────────────────────→ prompt
 Domanda con immagine: ricerca CLIP immagine→immagine → opere simili + biografie → LLM vision.
 """
 import base64
@@ -19,6 +20,7 @@ from langchain_ollama import ChatOllama
 from PIL import Image
 
 import config
+from bm25 import BM25Index, QueryTranslator
 from embeddings import ClipEmbeddings, E5Embeddings
 
 SYSTEM = """Sei un assistente esperto di storia dell'arte italiana.
@@ -50,7 +52,7 @@ def scheda(n, d: Document) -> str:
 
 
 class ArtRAG:
-    def __init__(self, llm_model: str = config.LLM_MODEL, load_llm: bool = True):
+    def __init__(self, llm_model: str = config.LLM_MODEL, load_llm: bool = True, translate: bool = True):
         client = chromadb.PersistentClient(path=str(config.CHROMA_DIR))
         self.text_emb = E5Embeddings()
         self.clip = ClipEmbeddings()
@@ -59,11 +61,14 @@ class ArtRAG:
         self.ret_testi = self.testi.as_retriever(search_kwargs={"k": config.K_TEXT, "filter": {"tipo_doc": "opera"}})
         self.ret_immagini = self.immagini.as_retriever(search_kwargs={"k": config.K_IMAGE})
         self.ret_bio = self.testi.as_retriever(search_kwargs={"k": config.K_BIO, "filter": {"tipo_doc": "artista"}})
+        self.bm25 = BM25Index()
+        self.translator = QueryTranslator(llm_model) if translate else None
         self.llm = ChatOllama(model=llm_model, base_url=config.OLLAMA_URL, temperature=0.2,
                               num_ctx=config.LLM_NUM_CTX) if load_llm else None
 
         retrieval = RunnableParallel(
-            testi=self.ret_testi, immagini=self.ret_immagini, bio=self.ret_bio, domanda=RunnablePassthrough(),
+            testi=self.ret_testi, immagini=self.ret_immagini, bm25=RunnableLambda(self.search_bm25),
+            bio=self.ret_bio, domanda=RunnablePassthrough(),
         ) | RunnableLambda(self._fuse)
         self.retrieval_chain = retrieval
         if self.llm is not None:
@@ -78,27 +83,51 @@ class ArtRAG:
             return Document(page_content=got["documents"][0], metadata=got["metadatas"][0])
         return fallback
 
+    def _full_docs(self, record_ids: list[str]) -> list[Document]:
+        if not record_ids:
+            return []
+        got = self.testi.get(ids=record_ids)
+        by_id = {i: Document(page_content=t, metadata=m)
+                 for i, t, m in zip(got["ids"], got["documents"], got["metadatas"])}
+        return [by_id[i] for i in record_ids if i in by_id]
+
+    def search_bm25(self, domanda: str, k: int = config.K_TEXT, translate: bool | None = None) -> list[Document]:
+        """BM25 sulla domanda e, se attiva, sulle sue traduzioni in inglese, francese, tedesco e olandese."""
+        use = self.translator is not None if translate is None else translate and self.translator is not None
+        queries = [domanda] + (self.translator(domanda) if use else [])
+        return self._full_docs([rid for rid, _ in self.bm25.search(queries, k=k)])
+
     @staticmethod
-    def rrf(*ranked_lists: list[Document], k: int = config.RRF_K) -> list[tuple[str, float, Document]]:
+    def rrf(*ranked_lists: list[Document], k: int = config.RRF_K,
+            weights: list[float] | None = None) -> list[tuple[str, float, Document]]:
+        """Reciprocal Rank Fusion; con `weights` ogni classifica contribuisce in proporzione al suo peso."""
+        weights = weights or [1.0] * len(ranked_lists)
         scores, docs = {}, {}
-        for lst in ranked_lists:
+        for lst, w in zip(ranked_lists, weights):
             for rank, d in enumerate(lst):
                 rid = d.metadata["record_id"]
-                scores[rid] = scores.get(rid, 0.0) + 1.0 / (k + rank + 1)
+                scores[rid] = scores.get(rid, 0.0) + w / (k + rank + 1)
                 docs.setdefault(rid, d)
         return [(rid, s, docs[rid]) for rid, s in sorted(scores.items(), key=lambda x: -x[1])]
 
     def _fuse(self, x: dict) -> dict:
-        fused = self.rrf(x["testi"], x["immagini"])[:config.K_FUSED]
+        w = config.RRF_WEIGHTS
+        fused = self.rrf(x["testi"], x["immagini"], x["bm25"],
+                         weights=[w["testo"], w["immagini"], w["bm25"]])[:config.K_FUSED]
         return {"domanda": x["domanda"], "immagine_utente": None,
                 "fonti": [self._full_doc(rid, d) for rid, _, d in fused], "bio": x["bio"]}
 
     # --- Prompt multimodale -------------------------------------------------------------------
+    @staticmethod
+    def contesto(fonti: list[Document], bio: list[Document]) -> str:
+        """Parte testuale del contesto: schede [1]..[n] e frammenti di biografia [B1]..[Bn]."""
+        testo = "\n\n".join(scheda(i + 1, d) for i, d in enumerate(fonti))
+        return testo + "\n\n" + "\n\n".join(f"[B{i + 1}] {d.metadata['titolo']} (fonte: {d.metadata['link']})\n"
+                                              f"{d.page_content}" for i, d in enumerate(bio))
+
     def _messages(self, x: dict) -> list:
-        fonti, bio = x["fonti"], x["bio"]
-        contesto = "\n\n".join(scheda(i + 1, d) for i, d in enumerate(fonti))
-        contesto += "\n\n" + "\n\n".join(f"[B{i + 1}] {d.metadata['titolo']} (fonte: {d.metadata['link']})\n"
-                                         f"{d.page_content}" for i, d in enumerate(bio))
+        fonti = x["fonti"]
+        contesto = self.contesto(fonti, x["bio"])
         con_img = fonti[:config.MAX_IMAGES_LLM]
         parts = []
         if x.get("immagine_utente"):

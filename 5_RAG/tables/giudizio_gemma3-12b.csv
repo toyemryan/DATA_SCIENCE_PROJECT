@@ -1,0 +1,33 @@
+domanda,tipo,fedelta,pertinenza,citazioni,n_non_supportate,secondi_giudice,senza_ragionamento
+Chi ha dipinto la Scuola di Atene?,fattuale,5,5,5,0,5.3,False
+Studi anatomici e disegni di Leonardo,fattuale,3,5,5,2,9.9,False
+Il Giudizio Universale della Cappella Sistina,fattuale,3,5,5,1,10.5,False
+"Le Carceri d'invenzione, incisioni di architetture immaginarie",fattuale,4,5,5,2,10.8,False
+Affreschi nella Cappella degli Scrovegni a Padova,fattuale,2,3,2,3,11.5,False
+La Madonna Sistina,fattuale,5,5,5,0,7.2,False
+Venere di Urbino e la pittura veneziana del Cinquecento,fattuale,2,5,2,4,9.5,False
+L'Assunzione della Vergine nella cupola del Duomo di Parma,fattuale,5,5,5,0,5.2,False
+Paolina Borghese e la scultura neoclassica in marmo,fattuale,3,5,2,1,11.5,False
+Estasi di Santa Teresa e la scultura barocca romana,fattuale,5,5,5,0,6.7,False
+Le Nozze di Cana e i grandi banchetti con architetture,fattuale,3,5,4,1,9.8,False
+Gli amori degli dei nella Galleria Farnese,fattuale,5,5,5,0,9.4,False
+Madonna dal collo lungo,fattuale,5,5,5,0,6.9,False
+Ritratti di Cosimo I de' Medici e della corte medicea,fattuale,4,5,4,2,9.6,False
+Il Cristo morto in scorcio,fattuale,5,5,5,0,8.4,False
+La Nascita di Venere e la Primavera,fattuale,4,5,4,1,9.8,False
+Stampe di Marcantonio tratte da invenzioni di Raffaello,fattuale,2,3,2,2,6.8,False
+Il Trionfo di Galatea alla Farnesina,fattuale,2,3,2,3,8.9,False
+"Il Bacio, pittura romantica dell'Ottocento",fattuale,5,5,5,0,6.2,False
+Affreschi di soffitti con cieli luminosi a Würzburg,fattuale,5,5,5,0,5.6,False
+Vedute del Canal Grande e del ponte di Rialto a Venezia,visiva,5,5,5,0,11.6,False
+Vedute di Roma antica con rovine e monumenti,visiva,4,5,2,0,10.0,False
+Vedute di Dresda e di Varsavia,visiva,5,5,5,0,11.4,False
+Ritratti femminili a pastello del Settecento,visiva,5,5,5,0,6.1,False
+"Scene di vita quotidiana veneziana, pittura di genere del Settecento",visiva,3,5,4,2,10.3,False
+"Paesaggi selvaggi con rocce, alberi spezzati e banditi",visiva,3,5,4,2,11.6,False
+Ritratti di viaggiatori inglesi del Grand Tour a Roma,visiva,3,5,4,2,9.8,False
+Dinamismo e velocità nella pittura futurista,visiva,3,5,4,2,10.9,False
+Ritratti con volti e colli allungati,visiva,4,5,5,1,7.8,False
+Piazze metafisiche deserte con manichini e portici,visiva,4,5,5,1,8.4,False
+Paesaggi alpini dipinti con la tecnica divisionista,visiva,3,5,4,2,10.2,False
+Paesaggio con temporale nel Rinascimento veneziano,visiva,5,5,5,0,12.1,False

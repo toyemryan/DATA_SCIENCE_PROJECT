@@ -1,0 +1,33 @@
+domanda,tipo,fedelta,pertinenza,citazioni,n_non_supportate,secondi_giudice
+Chi ha dipinto la Scuola di Atene?,fattuale,5,5,5,0,2.3
+Studi anatomici e disegni di Leonardo,fattuale,3,5,5,2,3.3
+Il Giudizio Universale della Cappella Sistina,fattuale,5,5,5,0,1.5
+"Le Carceri d'invenzione, incisioni di architetture immaginarie",fattuale,4,5,5,2,3.4
+Affreschi nella Cappella degli Scrovegni a Padova,fattuale,4,5,5,1,2.4
+La Madonna Sistina,fattuale,5,5,5,0,1.7
+Venere di Urbino e la pittura veneziana del Cinquecento,fattuale,3,5,4,2,4.1
+L'Assunzione della Vergine nella cupola del Duomo di Parma,fattuale,5,5,5,0,2.4
+Paolina Borghese e la scultura neoclassica in marmo,fattuale,2,5,5,2,3.9
+Estasi di Santa Teresa e la scultura barocca romana,fattuale,5,5,5,0,1.9
+Le Nozze di Cana e i grandi banchetti con architetture,fattuale,3,5,5,2,2.7
+Gli amori degli dei nella Galleria Farnese,fattuale,5,5,5,0,2.2
+Madonna dal collo lungo,fattuale,5,5,5,0,1.7
+Ritratti di Cosimo I de' Medici e della corte medicea,fattuale,5,5,5,0,2.0
+Il Cristo morto in scorcio,fattuale,5,5,5,0,1.7
+La Nascita di Venere e la Primavera,fattuale,3,5,5,2,3.4
+Stampe di Marcantonio tratte da invenzioni di Raffaello,fattuale,3,5,5,1,2.5
+Il Trionfo di Galatea alla Farnesina,fattuale,2,3,3,3,3.0
+"Il Bacio, pittura romantica dell'Ottocento",fattuale,5,5,5,0,2.0
+Affreschi di soffitti con cieli luminosi a Würzburg,fattuale,5,5,5,0,2.5
+Vedute del Canal Grande e del ponte di Rialto a Venezia,visiva,5,5,5,0,2.5
+Vedute di Roma antica con rovine e monumenti,visiva,2,5,1,2,3.6
+Vedute di Dresda e di Varsavia,visiva,5,5,5,0,2.4
+Ritratti femminili a pastello del Settecento,visiva,5,5,5,0,2.0
+"Scene di vita quotidiana veneziana, pittura di genere del Settecento",visiva,2,5,5,3,4.3
+"Paesaggi selvaggi con rocce, alberi spezzati e banditi",visiva,1,3,1,5,4.6
+Ritratti di viaggiatori inglesi del Grand Tour a Roma,visiva,3,5,5,2,3.1
+Dinamismo e velocità nella pittura futurista,visiva,3,5,5,2,3.1
+Ritratti con volti e colli allungati,visiva,4,5,5,1,2.3
+Piazze metafisiche deserte con manichini e portici,visiva,5,5,5,0,2.4
+Paesaggi alpini dipinti con la tecnica divisionista,visiva,5,5,5,0,1.8
+Paesaggio con temporale nel Rinascimento veneziano,visiva,5,5,5,0,1.8

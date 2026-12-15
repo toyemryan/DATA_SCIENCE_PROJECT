@@ -11,8 +11,9 @@ le può descrivere e confrontare. Si può anche fare una domanda partendo da un'
 | Raccolta | `1_raccolta_dati.py` | Europeana Search API (paginazione con cursor), Entity API, Wikidata → Wikipedia, download parallelo delle miniature |
 | Pre-processing | `2_preprocessing.py` | Campi multilingua, verifica dell'artista con URI di autorità, attribuzione diretta/derivata, deduplicazione |
 | Indicizzazione | `3_indicizzazione.py` | Embedding testuali `multilingual-e5-base`, embedding CLIP delle immagini, Chroma |
-| RAG | `4_chat.py` | LangChain LCEL, retriever paralleli, Reciprocal Rank Fusion, prompt multimodale, Ollama `gemma3:4b` |
-| Valutazione | `5_valutazione.py` | Hit@k e MRR (testo, immagini, fusione), test immagine→immagine *leave-one-out*, controllo delle citazioni |
+| RAG | `4_chat.py` | LangChain LCEL, retriever paralleli (e5, CLIP, BM25 sulla domanda tradotta), Reciprocal Rank Fusion, prompt multimodale, Ollama `gemma3:12b` (o `gemma3:4b` su sola CPU) |
+| Valutazione | `5_valutazione.py` | Hit@k e MRR (testo, immagini, BM25, fusione ibrida), test immagine→immagine *leave-one-out*, controllo delle citazioni |
+| Giudice | `6_giudice.py` | LLM come giudice (`qwen3:14b`, con ragionamento): fedeltà al contesto, pertinenza, citazioni |
 
 ---
 
@@ -51,16 +52,18 @@ EUROPEANA_API_KEY=la_tua_chiave
 │   ├── config.py            percorsi, artisti, modelli e parametri
 │   ├── europeana.py         client per Europeana, Wikipedia e il download delle miniature
 │   ├── embeddings.py        wrapper LangChain per e5 e CLIP
+│   ├── bm25.py              ricerca per parole chiave e traduzione della domanda
 │   ├── rag.py               catena RAG multimodale (classe ArtRAG)
 │   ├── grafici.py           stile comune delle figure
 │   ├── test_set.json        32 domande di test con gli artisti attesi
-│   ├── 1_…5_*.py            le cinque fasi, da eseguire in ordine
+│   ├── 1_…6_*.py            le fasi, da eseguire in ordine
 │   └── figure_esempi.py     figure con le miniature recuperate, per la relazione
 ├── figures/ , tables/       figure (PNG) e tabelle (CSV e LaTeX) per la relazione
 ├── tesina/                  relazione in LaTeX (main.tex, bibl.bib, images/)
 └── data/                    esclusa da Git
     ├── raw/                 records.jsonl, agents.jsonl, images/
-    └── processed/           corpus.parquet, embeddings/, chroma/
+    └── processed/           corpus.parquet, embeddings/, chroma/, traduzioni.json (per modello),
+                             risposte_<modello>.json (risposte con il contesto, lette dal giudice)
 ```
 
 ---
@@ -77,7 +80,9 @@ uv pip install --python .venv/bin/python --index-strategy unsafe-best-match \
 LLM locale con [Ollama](https://ollama.com):
 ```bash
 ollama serve &            # oppure: sudo systemctl start ollama
-ollama pull gemma3:4b     # ~3,3 GB, modello con visione
+ollama pull gemma3:12b    # ~8,2 GB, modello con visione (predefinito, richiede una GPU)
+ollama pull gemma3:4b     # ~3,3 GB, alternativa per la sola CPU: RAG_LLM_MODEL=gemma3:4b
+ollama pull qwen3:14b     # ~9,3 GB, giudice per 6_giudice.py
 ```
 Le fasi, da `5_RAG/codice/`:
 ```bash
@@ -88,12 +93,15 @@ Le fasi, da `5_RAG/codice/`:
 ../.venv/bin/python 4_chat.py                         # sessione interattiva
 ../.venv/bin/python 4_chat.py -q "Chi dipingeva vedute di Venezia?"
 ../.venv/bin/python 4_chat.py --image percorso/foto.jpg
-../.venv/bin/python 5_valutazione.py --generazione 8
+../.venv/bin/python 5_valutazione.py --generazione 32 --modello gemma3:12b
+../.venv/bin/python 5_valutazione.py --no-retrieval --generazione 32 --modello gemma3:4b
+../.venv/bin/python 6_giudice.py gemma3:4b gemma3:12b   # ~10 s per risposta su GPU
 ```
 Avvertenze
-- Su una CPU senza GPU dedicata ogni risposta richiede circa 30–90 secondi: la maggior parte del tempo
-  è la lettura delle immagini da parte del modello.
-- Con un modello diverso: `RAG_LLM_MODEL=qwen2.5vl:7b ../.venv/bin/python 4_chat.py` oppure `--model`.
+- Su una CPU senza GPU dedicata `gemma3:4b` richiede circa 2 minuti per risposta: la maggior parte del tempo
+  è la lettura delle immagini da parte del modello. Con una GPU (RTX 5080 esterna, Thunderbolt 4, driver
+  NVIDIA open e `ollama-cuda`) `gemma3:4b` risponde in 3 s e `gemma3:12b` in 6 s.
+- Con un modello diverso: `RAG_LLM_MODEL=gemma3:4b ../.venv/bin/python 4_chat.py` oppure `--model`.
 - Wikidata limita la frequenza delle richieste: se alcune biografie non vengono scaricate,
   basta rieseguire `1_raccolta_dati.py`, che completa solo quelle mancanti.
 
@@ -114,25 +122,44 @@ Il corpus è sbilanciato: il Barocco e il Rinascimento ne coprono la maggior par
 hanno poche decine di opere (le opere moderne sono ancora protette dal diritto d'autore) e l'Albertina di Vienna
 da sola fornisce il 43% dei record, soprattutto stampe e disegni.
 
-### Retrieval (`tables/valutazione_retrieval.csv`)
-| Domande | Retrieval | Hit@1 | Hit@5 | MRR@10 |
-|---|---|---|---|---|
-| tutte (32) | testo | 0,375 | 0,531 | 0,433 |
-| tutte (32) | immagini | 0,219 | 0,344 | 0,273 |
-| tutte (32) | **fusione** | **0,375** | **0,625** | **0,459** |
-| fattuali (20) | testo / immagini / fusione | 0,45 / 0,15 / 0,45 | 0,65 / 0,20 / 0,65 | 0,52 / 0,16 / 0,51 |
-| visive (12) | testo / immagini / fusione | 0,25 / 0,33 / 0,25 | 0,33 / 0,58 / 0,58 | 0,29 / 0,46 / 0,37 |
-| immagine→immagine (300) | CLIP, stesso artista | 0,500 | 0,693 | 0,583 |
+### Retrieval (`tables/valutazione_retrieval_gemma3-4b.csv`, traduzioni di `gemma3:4b`)
+| Retrieval | Hit@1 | Hit@5 | MRR@10 | Hit@5 fattuali (20) | Hit@5 visive (12) |
+|---|---|---|---|---|---|
+| testo (e5) | 0,375 | 0,531 | 0,433 | 0,650 | 0,333 |
+| immagini (CLIP) | 0,219 | 0,344 | 0,273 | 0,200 | 0,583 |
+| BM25 | 0,312 | 0,594 | 0,430 | 0,700 | 0,417 |
+| BM25 + traduzione | **0,469** | 0,625 | **0,530** | **0,700** | 0,500 |
+| testo + immagini | 0,375 | 0,625 | 0,459 | 0,650 | 0,583 |
+| **ibrido** (testo + immagini + BM25 tradotto) | 0,406 | **0,656** | 0,517 | 0,650 | **0,667** |
+| ibrido, BM25 peso 0,5 | 0,438 | 0,594 | 0,504 | 0,600 | 0,583 |
+| immagine→immagine (300 opere, stesso artista) | 0,500 | 0,693 | 0,583 | | |
 
-- Le domande fattuali dipendono dal testo, quelle visive dalle immagini; la fusione RRF prende il meglio di
-  entrambe e ha il Hit@5 complessivo più alto.
+- Le domande fattuali dipendono dal testo, quelle visive dalle immagini.
+- BM25 trova le opere nominate per titolo che il retriever semantico perde. La domanda viene prima tradotta
+  dall'LLM in inglese, francese, tedesco e olandese, perché i titoli delle schede sono in molte lingue
+  (per esempio "Sixtinische Madonna", "The Dead Christ"). La traduzione costa circa 4 s per domanda ed è salvata in cache.
+- Il sistema usa la fusione ibrida a pesi uguali, che ha il Hit@5 più alto. Con 32 domande una domanda vale 0,031:
+  le differenze tra le configurazioni migliori sono di una o due domande, e le traduzioni del modello da 4B
+  non sono perfettamente ripetibili.
 - Con la sola immagine di un'opera, CLIP trova un'altra opera dello stesso artista tra le prime 5 nel 69% dei casi.
+- Con le traduzioni di `gemma3:12b` (`tables/valutazione_retrieval_gemma3-12b.csv`) BM25 + traduzione sale a
+  Hit@5 0,750 e MRR 0,635, e la fusione ibrida a Hit@5 0,750 e MRR 0,549. Il modello più grande traduce
+  correttamente "L'École d'Athènes" e "Die Madonna mit dem langen Hals", che il 4B sbagliava.
 
-### Generazione (`tables/risposte_generate.md`, `gemma3:4b` su CPU)
-- Circa **120 secondi** per risposta.
-- Tutte le risposte di prova citano fonti esistenti.
-- Il controllo manuale resta necessario. Quando il retrieval non trova l'opera giusta, il modello da 4 miliardi
-  di parametri tende a mescolare le fonti invece di dichiarare che non lo sa.
-- Molte opere famose sono nel corpus ma il retriever denso non le trova quando la domanda le nomina, soprattutto se
-  il titolo della scheda è in un'altra lingua (la Scuola di Atene c'è come arazzi intitolati "L'École d'Athènes").
-  Il primo miglioramento da provare è un retrieval ibrido con BM25.
+### Generazione (32 domande, `tables/risposte_<modello>.md`)
+| Generatore | Secondi (GPU) | Citazioni valide | Artista nominato | Fedeltà | Pertinenza | Citazioni | Senza aggiunte |
+|---|---|---|---|---|---|---|---|
+| `gemma3:4b` | 3,2 | 97% | 72% | 2,50 | 3,75 | 3,22 | 3% |
+| `gemma3:12b` | 5,6 | 100% | 88% | **3,88** | **4,81** | **4,19** | **44%** |
+
+- Le ultime quattro colonne sono i voti (1–5) del giudice `qwen3:14b` (`tables/giudizio_*.md`), di un'altra
+  famiglia di modelli rispetto al generatore e senza sapere quale modello ha scritto la risposta.
+- Il giudice è stato confrontato con una verifica manuale di 16 risposte (`tables/giudizio_verifica_manuale.csv`):
+  correlazione di Spearman 0,75, voto entro un punto in 12 casi su 16. È in media un punto più severo e
+  non è mai più indulgente; senza ragionamento la correlazione scende a 0,61 e segnala come inventate
+  anche frasi copiate dalle schede (`tables/giudizio_senza_ragionamento/`).
+- Il modello da 4B inventa più spesso dettagli (santi, stili, autori). Il 12B resta più vicino alle schede, ma
+  aggiunge a volte conoscenze proprie non presenti nel contesto e cita fonti sbagliate (una biografia al posto della scheda).
+- Prima della GPU, `gemma3:4b` su CPU richiedeva in media 115 s per risposta (`tables/risposte_gemma3-4b_cpu.md`).
+- La stessa domanda può avere risposte diverse da un'esecuzione all'altra (temperatura 0,2): sulla Scuola di Atene
+  `gemma3:4b` su CPU aveva risposto "Scuola di Giorgione", su GPU risponde correttamente Raffaello.

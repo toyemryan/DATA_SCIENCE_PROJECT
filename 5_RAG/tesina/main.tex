@@ -28,6 +28,7 @@
 \usepackage{amsfonts}
 \usepackage{xcolor}
 \usepackage{booktabs}
+\usepackage{makecell}
 \usepackage{url}
 \setlength{\emergencystretch}{3em}
 
@@ -118,15 +119,15 @@ L'obiettivo del progetto è costruire un sistema RAG sulla \textbf{storia dell'a
   \item si può interrogare il sistema anche con un'immagine (``che opera è questa? di quale scuola?'').
 \end{itemize}
 
-Il lavoro è stato svolto su un portatile \textbf{senza GPU dedicata} (CPU Intel a 20 thread, 15 GB di RAM). Questo vincolo ha guidato molte scelte: la dimensione del corpus, i modelli di embedding e l'uso di un LLM locale da 4 miliardi di parametri eseguito con Ollama~\cite{ollama}, gratuito e senza invio di dati a servizi esterni.
+Il lavoro è stato svolto su un portatile \textbf{senza GPU dedicata} (CPU Intel a 20 thread, 15 GB di RAM). Questo vincolo ha guidato molte scelte: la dimensione del corpus, i modelli di embedding e l'uso di un LLM locale da 4 miliardi di parametri eseguito con Ollama~\cite{ollama}, gratuito e senza invio di dati a servizi esterni. In una seconda fase al portatile è stata collegata una \textbf{GPU esterna} (NVIDIA RTX 5080 con 16 GB di memoria, tramite Thunderbolt 4). Questo ha permesso di confrontare un modello da 12 miliardi di parametri e di valutare tutte le risposte con un secondo LLM usato come giudice (sezione~\ref{sec:giudice}).
 
-Il progetto segue cinque fasi, ognuna implementata da uno script Python:
+Il progetto segue cinque fasi, implementate da script Python:
 \begin{enumerate}
   \item \textbf{raccolta dei dati} da Europeana, Wikidata e Wikipedia (capitoli~\ref{cap:fonte} e~\ref{cap:raccolta});
   \item \textbf{pre-processing}: verifica dell'artista, attribuzione, costruzione dei documenti (capitolo~\ref{cap:preprocessing});
   \item \textbf{indicizzazione} di testi e immagini in un archivio vettoriale (capitolo~\ref{cap:indicizzazione});
   \item la \textbf{catena RAG multimodale} con LangChain~\cite{langchain} (capitolo~\ref{cap:rag});
-  \item la \textbf{valutazione} del retrieval e delle risposte (capitolo~\ref{cap:valutazione}).
+  \item la \textbf{valutazione} del retrieval e delle risposte, queste ultime anche con un LLM come giudice (capitolo~\ref{cap:valutazione}).
 \end{enumerate}
 
 
@@ -441,56 +442,77 @@ La catena è definita in \texttt{rag.py} (classe \texttt{ArtRAG}) con la \emph{L
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
-    node distance=0.55cm and 0.9cm,
-    box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=0.9cm, text width=3.1cm, fill=white},
+    box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=0.9cm, text width=2.9cm, fill=white},
     data/.style={box, fill=blue!6},
     model/.style={box, fill=orange!10},
     arr/.style={-{Stealth[length=2.2mm]}, thick, black!70}]
-  \node[box] (q) {Domanda in italiano};
-  \node[model, below left=0.8cm and 0.6cm of q] (e5) {e5: testo $\rightarrow$ vettore};
-  \node[model, below=0.8cm of q] (clipt) {CLIP multilingua: testo $\rightarrow$ vettore};
-  \node[model, below right=0.8cm and 0.6cm of q] (e5b) {e5: testo $\rightarrow$ vettore};
-  \node[data, below=of e5] (rt) {\texttt{testi}: schede delle opere (k=8)};
-  \node[data, below=of clipt] (ri) {\texttt{immagini}: CLIP (k=8)};
-  \node[data, below=of e5b] (rb) {\texttt{testi}: biografie (k=2)};
-  \node[box, below=0.8cm of ri, text width=6.6cm] (rrf) {Fusione RRF per record $\rightarrow$ 5 opere\\(scheda completa + immagine)};
-  \node[box, below=of rrf, text width=6.6cm] (prompt) {Prompt multimodale: istruzioni, schede [1]--[5], biografie [B1]--[B2], 3 immagini};
-  \node[model, below=of prompt, text width=6.6cm] (llm) {LLM vision locale (Ollama, \texttt{gemma3:4b})};
-  \node[box, below=of llm, text width=6.6cm] (out) {Risposta con citazioni + fonti e miniature};
-  \draw[arr] (q) -- (e5); \draw[arr] (q) -- (clipt); \draw[arr] (q) -- (e5b);
-  \draw[arr] (e5) -- (rt); \draw[arr] (clipt) -- (ri); \draw[arr] (e5b) -- (rb);
-  \draw[arr] (rt) |- (rrf); \draw[arr] (ri) -- (rrf);
+  \node[box] (q) at (0,0) {Domanda in italiano};
+  \node[model] (e5)    at (-5.1,-1.7) {e5: testo $\rightarrow$ vettore};
+  \node[model] (clipt) at (-1.7,-1.7) {CLIP multilingua: testo $\rightarrow$ vettore};
+  \node[model] (tr)    at ( 1.7,-1.7) {LLM: traduzione in en, fr, de, nl};
+  \node[model] (e5b)   at ( 5.1,-1.7) {e5: testo $\rightarrow$ vettore};
+  \node[data] (rt)  at (-5.1,-3.4) {\texttt{testi}: schede delle opere (k=8)};
+  \node[data] (ri)  at (-1.7,-3.4) {\texttt{immagini}: CLIP (k=8)};
+  \node[data] (rbm) at ( 1.7,-3.4) {BM25 su schede e titoli in tutte le lingue (k=8)};
+  \node[data] (rb)  at ( 5.1,-3.4) {\texttt{testi}: biografie (k=2)};
+  \node[box, text width=9.6cm] (rrf) at (-1.7,-5.2) {Fusione RRF per record $\rightarrow$ 5 opere (scheda completa + immagine)};
+  \node[box, text width=8cm] (prompt) at (0,-6.7) {Prompt multimodale: istruzioni, schede [1]--[5], biografie [B1]--[B2], 3 immagini};
+  \node[model, text width=8cm] (llm) at (0,-8.1) {LLM vision locale (Ollama, \texttt{gemma3:12b})};
+  \node[box, text width=8cm] (out) at (0,-9.4) {Risposta con citazioni + fonti e miniature};
+  \draw[arr] (q) -- (e5); \draw[arr] (q) -- (clipt); \draw[arr] (q) -- (tr); \draw[arr] (q) -- (e5b);
+  \draw[arr] (e5) -- (rt); \draw[arr] (clipt) -- (ri); \draw[arr] (tr) -- (rbm); \draw[arr] (e5b) -- (rb);
+  \draw[arr] (rt) -- (rt |- rrf.north); \draw[arr] (ri) -- (rrf); \draw[arr] (rbm) -- (rbm |- rrf.north);
   \draw[arr] (rb) |- (prompt);
-  \draw[arr] (rrf) -- (prompt); \draw[arr] (prompt) -- (llm); \draw[arr] (llm) -- (out);
+  \draw[arr] (rrf) -- (rrf |- prompt.north); \draw[arr] (prompt) -- (llm); \draw[arr] (llm) -- (out);
 \end{tikzpicture}
-\caption{Architettura della catena RAG per una domanda testuale. I tre retriever lavorano in parallelo.}
+\caption{Architettura della catena RAG per una domanda testuale. I quattro rami lavorano in parallelo.}
 \label{fig:architettura}
 \end{figure}
 
-\section{Tre retriever in parallelo}
+\section{Quattro retriever in parallelo}
 
-Una domanda testuale viene inviata contemporaneamente a tre retriever, composti con un \texttt{RunnableParallel}:
+Una domanda testuale viene inviata contemporaneamente a quattro retriever, composti con un \texttt{RunnableParallel}:
 \begin{enumerate}
-  \item un retriever sulla collezione \texttt{testi}, filtrato sulle sole opere, che trova le 8 schede più simili alla domanda;
-  \item un retriever sulla collezione \texttt{immagini}, che codifica la domanda con il CLIP multilingua e trova le 8 immagini più simili;
-  \item un retriever sulla collezione \texttt{testi}, filtrato sulle sole biografie, che trova i 2 frammenti più pertinenti.
+  \item un retriever \textbf{semantico} sulla collezione \texttt{testi}, filtrato sulle sole opere, che trova le 8 schede più simili alla domanda;
+  \item un retriever \textbf{per immagini} sulla collezione \texttt{immagini}, che codifica la domanda con il CLIP multilingua e trova le 8 immagini più simili;
+  \item un retriever \textbf{per parole chiave} (BM25) sulle schede, che cerca la domanda insieme alle sue traduzioni (sezione~\ref{sec:bm25});
+  \item un retriever semantico sulla collezione \texttt{testi}, filtrato sulle sole biografie, che trova i 2 frammenti più pertinenti.
 \end{enumerate}
+
+\section{Ricerca per parole chiave con traduzione}
+\label{sec:bm25}
+
+La prima versione del sistema usava solo i retriever semantici e quello per immagini. La valutazione (capitolo~\ref{cap:valutazione}) ha mostrato che molte opere famose erano nel corpus ma non venivano trovate quando la domanda le nominava: un embedding rappresenta il significato complessivo di una scheda, e tra migliaia di Madonne e Cristi deposti il nome esatto di un'opera pesa poco. Per questo è stato aggiunto un retriever lessicale basato su \textbf{BM25}~\cite{robertson2009bm25}, che assegna a una scheda $D$ un punteggio in base alle parole della domanda $Q$ che contiene:
+\begin{equation}
+  \mathrm{BM25}(D, Q) = \sum_{q \in Q} \mathrm{IDF}(q) \cdot
+  \frac{f(q, D)\,(k_1 + 1)}{f(q, D) + k_1 \left(1 - b + b\,\frac{|D|}{\mathrm{avgdl}}\right)}
+\end{equation}
+dove $f(q, D)$ è il numero di occorrenze della parola $q$ nella scheda, $|D|$ la lunghezza della scheda, $\mathrm{avgdl}$ la lunghezza media e $k_1 = 1{,}5$, $b = 0{,}75$ i parametri usuali (libreria \texttt{rank-bm25}). L'$\mathrm{IDF}$ premia le parole rare: ``Würzburg'' o ``Scrovegni'' contano molto più di ``Madonna''.
+
+BM25 però trova solo parole \emph{identiche}, e le schede sono in molte lingue: ``Scuola di Atene'' non ha nessuna parola in comune con ``L'École d'Athènes''. Per questo il retriever lavora in tre passi.
+\begin{enumerate}
+  \item \textbf{Traduzione della domanda.} L'LLM locale traduce la domanda in inglese, francese, tedesco e olandese, le lingue più frequenti nel corpus. Il prompt chiede una traduzione \emph{fedele}: una prima versione chiedeva di usare ``i titoli con cui le opere sono note'', ma il modello piccolo inventava titoli (``Il Cristo morto in scorcio'' diventava ``Pietà'' in tutte le lingue). Le traduzioni sono salvate in una cache su disco, quindi la stessa domanda non viene tradotta due volte.
+  \item \textbf{Titoli in tutte le lingue.} Ogni scheda è indicizzata insieme a tutte le versioni del titolo presenti nel record (per esempio inglese e olandese per il Rijksmuseum), non solo a quella scelta per il testo della scheda.
+  \item \textbf{Ricerca.} Domanda e traduzioni vengono ridotte a un unico insieme di parole (minuscole, senza accenti, senza le parole funzionali delle cinque lingue) e cercate con BM25.
+\end{enumerate}
+La traduzione richiede in media 3,7 secondi su CPU con \texttt{gemma3:4b} e 0,9 secondi su GPU con \texttt{gemma3:12b}: un costo piccolo rispetto alla generazione della risposta. L'indice BM25 si costruisce in memoria in pochi secondi all'avvio e non richiede di ricalcolare gli embedding.
 
 \section{Fusione dei risultati}
 
-I primi due retriever producono due classifiche di opere con punteggi non confrontabili: una similarità E5 tra testi di circa 0,85 e una similarità CLIP tra testo e immagine di circa 0,3. Per combinarle si usa la \textbf{Reciprocal Rank Fusion} (RRF)~\cite{cormack2009rrf}, che considera solo la \emph{posizione} di un documento in ciascuna classifica:
+I primi tre retriever producono tre classifiche di opere con punteggi non confrontabili: una similarità E5 tra testi di circa 0,85, una similarità CLIP tra testo e immagine di circa 0,3 e un punteggio BM25 senza limite superiore. Per combinarle si usa la \textbf{Reciprocal Rank Fusion} (RRF)~\cite{cormack2009rrf}, che considera solo la \emph{posizione} di un documento in ciascuna classifica:
 \begin{equation}
-  \mathrm{RRF}(d) = \sum_{r \in R} \frac{1}{k + \mathrm{rank}_r(d)}
+  \mathrm{RRF}(d) = \sum_{r \in R} \frac{w_r}{k + \mathrm{rank}_r(d)}
 \end{equation}
-dove $R$ è l'insieme delle classifiche, $\mathrm{rank}_r(d)$ la posizione (da 1) dell'opera $d$ nella classifica $r$ e $k = 60$ la costante proposta dagli autori, che attenua il peso delle prime posizioni. Un'opera che compare in entrambe le classifiche, anche in posizioni intermedie, supera un'opera che compare in una sola. Le opere sono unite per identificativo del record e si tengono le prime 5. Le opere arrivate solo dal retriever per immagini hanno come testo il solo titolo: la loro scheda completa viene recuperata dalla collezione \texttt{testi}.
+dove $R$ è l'insieme delle classifiche, $\mathrm{rank}_r(d)$ la posizione (da 1) dell'opera $d$ nella classifica $r$, $k = 60$ la costante proposta dagli autori, che attenua il peso delle prime posizioni, e $w_r$ un peso per classifica. Un'opera che compare in più classifiche, anche in posizioni intermedie, supera un'opera che compare in una sola. Si è provato a dare a BM25 un peso dimezzato ($w = 0{,}5$), ma il risultato è peggiore (sezione~\ref{sec:confronto}): i pesi sono quindi tutti pari a 1. Le opere sono unite per identificativo del record e si tengono le prime 5. Le opere arrivate dal retriever per immagini hanno come testo il solo titolo: la loro scheda completa viene recuperata dalla collezione \texttt{testi}.
 
-\begin{lstlisting}[caption={La fusione RRF in \texttt{rag.py}.}]
-def rrf(*ranked_lists, k=60):
+\begin{lstlisting}[caption={La fusione RRF pesata in \texttt{rag.py}.}]
+def rrf(*ranked_lists, k=60, weights=None):
+    weights = weights or [1.0] * len(ranked_lists)
     scores, docs = {}, {}
-    for lst in ranked_lists:
+    for lst, w in zip(ranked_lists, weights):
         for rank, d in enumerate(lst):
             rid = d.metadata["record_id"]
-            scores[rid] = scores.get(rid, 0.0) + 1.0 / (k + rank + 1)
+            scores[rid] = scores.get(rid, 0.0) + w / (k + rank + 1)
             docs.setdefault(rid, d)
     return [(rid, s, docs[rid]) for rid, s in sorted(scores.items(), key=lambda x: -x[1])]
 \end{lstlisting}
@@ -516,7 +538,8 @@ return [SystemMessage(SYSTEM), HumanMessage(content=parts)]
 La catena completa in LCEL è:
 \begin{lstlisting}[caption={La catena in LCEL.}]
 retrieval = RunnableParallel(testi=ret_testi, immagini=ret_immagini,
-                             bio=ret_bio, domanda=RunnablePassthrough()) | RunnableLambda(fuse)
+                             bm25=RunnableLambda(search_bm25), bio=ret_bio,
+                             domanda=RunnablePassthrough()) | RunnableLambda(fuse)
 chain = retrieval | RunnablePassthrough.assign(
     risposta=RunnableLambda(messages) | llm | StrOutputParser())
 \end{lstlisting}
@@ -528,13 +551,12 @@ Se l'utente fornisce un'immagine, il retrieval è diverso: l'immagine viene codi
 
 \section{Il modello generativo}
 
-Il modello è \textbf{Gemma 3} da 4 miliardi di parametri~\cite{gemma2025gemma3}, eseguito localmente con Ollama in versione quantizzata (3,3 GB). È stato scelto perché:
+Il modello è \textbf{Gemma 3}~\cite{gemma2025gemma3}, eseguito localmente con Ollama in versione quantizzata, in due taglie:
 \begin{itemize}
-  \item accetta \textbf{immagini} in ingresso;
-  \item è abbastanza piccolo da girare su CPU con 15 GB di RAM;
-  \item è gratuito e funziona senza connessione, senza inviare i dati a un servizio esterno.
+  \item \texttt{gemma3:4b} (4 miliardi di parametri, 3,3 GB), usato durante lo sviluppo: è abbastanza piccolo da girare su CPU con 15 GB di RAM, ma richiede circa due minuti per risposta;
+  \item \texttt{gemma3:12b} (12 miliardi di parametri, 8,2 GB), usato dopo l'aggiunta della GPU esterna e oggi predefinito: sulla GPU risponde in circa 6 secondi.
 \end{itemize}
-La temperatura è 0,2, per risposte poco creative, e il contesto massimo 8\,192 token. Il modello si può cambiare con un'opzione, per esempio con \texttt{qwen2.5vl:7b}, più accurato ma più lento.
+Gemma 3 è stato scelto perché accetta \textbf{immagini} in ingresso, è gratuito e funziona senza connessione, senza inviare i dati a un servizio esterno. Inoltre esiste in più taglie con lo stesso formato di prompt: per passare da una all'altra basta cambiare il nome del modello (variabile \texttt{RAG\_LLM\_MODEL}). Lo stesso modello traduce anche la domanda per BM25. La temperatura è 0,2, per risposte poco creative, e il contesto massimo 8\,192 token.
 
 
 % ==================================================================
@@ -559,52 +581,89 @@ Un'opera recuperata è considerata \emph{rilevante} se appartiene a uno degli ar
 \end{equation}
 dove $\mathrm{rank}_q$ è la posizione della prima opera rilevante per la domanda $q$ (e $1/\mathrm{rank}_q = 0$ se non ce n'è nessuna tra le prime 10). Hit@1 dice quanto spesso la prima opera è giusta, Hit@5 quanto spesso c'è un'opera giusta tra le 5 che arrivano al modello, MRR premia le opere giuste in posizioni alte.
 
-\section{Testo, immagini o entrambi}
+\section{Confronto dei retriever}
+\label{sec:confronto}
+
+Si confrontano sette configurazioni: i tre retriever da soli (testo, immagini, BM25), BM25 con la traduzione della domanda, la fusione di testo e immagini (la prima versione del sistema) e la fusione ibrida di tutti e tre, con BM25 a peso 1 o 0,5.
 
 \begin{table}[H]
 \centering
-\caption{Retrieval con il solo testo, con le sole immagini e con la fusione RRF.}
+\caption{Confronto dei retriever, con le traduzioni di \texttt{gemma3:4b}. Le colonne ``Tutte'' riguardano le 32 domande, le altre i due gruppi.}
 \label{tab:retrieval}
-\begin{tabular}{l l r r r}
+\begin{tabular}{l r r r r r r r}
 \toprule
-Domande & Retrieval & Hit@1 & Hit@5 & MRR@10 \\
+ & \multicolumn{3}{c}{Tutte (32)} & \multicolumn{2}{c}{Fattuali (20)} & \multicolumn{2}{c}{Visive (12)} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8}
+Retrieval & Hit@1 & Hit@5 & MRR & Hit@5 & MRR & Hit@5 & MRR \\
 \midrule
-Tutte (32) & testo & 0,375 & 0,531 & 0,433 \\
- & immagini & 0,219 & 0,344 & 0,273 \\
- & \textbf{fusione} & \textbf{0,375} & \textbf{0,625} & \textbf{0,459} \\
-\midrule
-Fattuali (20) & testo & 0,450 & 0,650 & 0,518 \\
- & immagini & 0,150 & 0,200 & 0,163 \\
- & fusione & 0,450 & 0,650 & 0,512 \\
-\midrule
-Visive (12) & testo & 0,250 & 0,333 & 0,290 \\
- & immagini & 0,333 & 0,583 & 0,456 \\
- & fusione & 0,250 & 0,583 & 0,371 \\
+testo (e5) & 0,375 & 0,531 & 0,433 & 0,650 & 0,518 & 0,333 & 0,290 \\
+immagini (CLIP) & 0,219 & 0,344 & 0,273 & 0,200 & 0,163 & 0,583 & \textbf{0,456} \\
+BM25 & 0,312 & 0,594 & 0,430 & 0,700 & 0,497 & 0,417 & 0,319 \\
+BM25 + traduzione & \textbf{0,469} & 0,625 & \textbf{0,530} & \textbf{0,700} & \textbf{0,588} & 0,500 & 0,433 \\
+testo + immagini & 0,375 & 0,625 & 0,459 & 0,650 & 0,512 & 0,583 & 0,371 \\
+\textbf{ibrido} (BM25 peso 1) & 0,406 & \textbf{0,656} & 0,517 & 0,650 & 0,584 & \textbf{0,667} & 0,406 \\
+ibrido (BM25 peso 0,5) & 0,438 & 0,594 & 0,504 & 0,600 & 0,583 & 0,583 & 0,371 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\textwidth]{valutazione_retrieval.png}
-\caption{Confronto dei tre tipi di retrieval su tutte le 32 domande.}
+\includegraphics[width=0.95\textwidth]{valutazione_retrieval_gemma3-4b.png}
+\caption{Hit@5 e MRR@10 delle sette configurazioni su tutte le 32 domande.}
 \label{fig:retrieval}
 \end{figure}
 
-I risultati (tabella~\ref{tab:retrieval} e figura~\ref{fig:retrieval}) mostrano che le due modalità sono \textbf{complementari}:
+I risultati (tabella~\ref{tab:retrieval} e figura~\ref{fig:retrieval}) si possono leggere in quattro punti.
 \begin{itemize}
-  \item sulle domande \textbf{fattuali} vince il testo (Hit@5 0,65 contro 0,20): il nome di un'opera si trova nel titolo della scheda, non nell'immagine;
-  \item sulle domande \textbf{visive} vincono le immagini (Hit@5 0,58 contro 0,33): ``dinamismo e velocità nella pittura futurista'' trova Balla solo guardando le immagini, perché le schede di Balla non contengono quelle parole;
-  \item la \textbf{fusione} mantiene il risultato migliore in entrambi i casi per Hit@5 e ottiene il Hit@5 complessivo più alto (0,625). Su Hit@1 e MRR delle domande visive resta però sotto le sole immagini, perché quando i due retriever non sono d'accordo la RRF alterna i loro risultati e la prima posizione va spesso al retriever testuale.
+  \item \textbf{Testo e immagini sono complementari.} Sulle domande fattuali vince il testo (Hit@5 0,65 contro 0,20): il nome di un'opera si trova nella scheda, non nell'immagine. Sulle domande visive vincono le immagini (0,58 contro 0,33): ``dinamismo e velocità nella pittura futurista'' trova Balla solo guardando le immagini, perché le schede di Balla non contengono quelle parole.
+  \item \textbf{Le parole esatte contano.} BM25 da solo supera il retriever semantico (Hit@5 0,594 contro 0,531), soprattutto sulle domande fattuali (0,70 contro 0,65): quando la domanda nomina un'opera o un luogo, ritrovare quelle parole nella scheda è più affidabile del confronto tra significati.
+  \item \textbf{La traduzione migliora l'ordinamento.} Con la traduzione della domanda, BM25 porta più spesso l'artista giusto in prima posizione (Hit@1 da 0,312 a 0,469) e ottiene l'MRR più alto di tutte le configurazioni (0,530).
+  \item \textbf{La fusione ibrida ha il Hit@5 più alto.} Fondendo testo, immagini e BM25 con traduzione si ottiene il Hit@5 migliore sia complessivo (0,656) sia sulle domande visive (0,667). Dare a BM25 un peso dimezzato non aiuta (0,594).
 \end{itemize}
 
-\section{Analisi degli errori del retrieval}
+Il sistema usa la fusione ibrida a pesi uguali. La scelta privilegia il Hit@5 perché al modello generativo arrivano proprio le prime 5 opere, e una configurazione che funziona sia sulle domande fattuali sia su quelle visive. BM25 con traduzione da solo ordina meglio le prime posizioni, ma sulle domande visive perde il contributo delle immagini (Hit@5 0,50 contro 0,67).
 
-Il dettaglio per domanda (\texttt{tables/valutazione\_dettaglio\_domande.csv}) mostra tre cause principali di errore.
+Tre cautele sono necessarie nel leggere questi numeri:
 \begin{itemize}
-  \item \textbf{L'opera c'è, ma il retriever denso non la trova.} È la causa più frequente e la meno ovvia. Cercando i titoli nel corpus si trovano quasi tutte le opere delle domande fallite: la Scuola di Atene come tre arazzi intitolati ``L'École d'Athènes'', la Madonna dal collo lungo come ``Madonna mit dem langen Hals'', il Cristo morto come ``The Dead Christ'', l'Estasi di Santa Teresa addirittura con il titolo italiano ``Estasi di santa Teresa d'Avila'', il soffitto di Würzburg come ``Ceiling fresco in the Kaisersaal of the Würzburger Residenz''. Nessuna di queste schede compare tra le prime 10. Un embedding denso rappresenta il significato complessivo di un documento: tra migliaia di Madonne, Cristi deposti e soffitti affrescati, la corrispondenza esatta del nome di un'opera pesa poco, soprattutto se il titolo è in un'altra lingua. È il caso tipico in cui una ricerca per parole chiave (per esempio BM25) funziona meglio di quella semantica, e suggerisce un retrieval ibrido (sezione sugli sviluppi).
-  \item \textbf{Il soggetto domina sull'autore.} Per ``L'Assunzione della Vergine nella cupola del Duomo di Parma'' il retriever testuale trova assunzioni e cupole di Tiepolo, non il dettaglio dell'Assunzione di Correggio presente nel corpus: l'embedding cattura il soggetto iconografico, che è condiviso da molti artisti.
-  \item \textbf{I concetti stilistici non sono nelle schede.} Domande come ``ritratti di viaggiatori inglesi del Grand Tour'' (Batoni) o ``piazze metafisiche'' (de Chirico) richiederebbero di sapere chi erano i viaggiatori ritratti o di riconoscere uno stile con pochissimi esempi nel corpus (de Chirico ha 12 opere).
+  \item con 32 domande una sola domanda vale 0,031 punti: la differenza tra la fusione ibrida e quella di testo e immagini (0,656 contro 0,625) è di una domanda;
+  \item la traduzione dell'LLM su CPU non è perfettamente ripetibile, nemmeno a temperatura 0: un'esecuzione precedente aveva dato per la fusione ibrida un Hit@5 di 0,688, cioè una domanda in più;
+  \item il prompt di traduzione e il peso di BM25 sono stati scelti guardando le stesse domande di test, quindi i risultati sono una stima ottimistica.
+\end{itemize}
+
+\paragraph{Traduzioni del modello da 12 miliardi.} La tabella~\ref{tab:retrieval} usa le traduzioni di \texttt{gemma3:4b}. Ripetendo la valutazione con quelle di \texttt{gemma3:12b} cambiano solo le configurazioni con BM25 tradotto, e migliorano tutte (tabella~\ref{tab:retrieval12}).
+
+\begin{table}[H]
+\centering
+\caption{Configurazioni con BM25 tradotto: traduzioni di \texttt{gemma3:4b} e di \texttt{gemma3:12b}, sulle 32 domande.}
+\label{tab:retrieval12}
+\begin{tabular}{l r r r r r r}
+\toprule
+ & \multicolumn{3}{c}{\texttt{gemma3:4b}} & \multicolumn{3}{c}{\texttt{gemma3:12b}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+Retrieval & Hit@1 & Hit@5 & MRR & Hit@1 & Hit@5 & MRR \\
+\midrule
+BM25 + traduzione & 0,469 & 0,625 & 0,530 & \textbf{0,531} & \textbf{0,750} & \textbf{0,635} \\
+ibrido (BM25 peso 1) & 0,406 & 0,656 & 0,517 & 0,406 & \textbf{0,750} & 0,549 \\
+ibrido (BM25 peso 0,5) & 0,438 & 0,594 & 0,504 & 0,406 & 0,625 & 0,484 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Il modello più grande traduce correttamente proprio le domande che il piccolo sbagliava (sezione~\ref{sec:errori}). ``Scuola di Atene'' diventa ``L'École d'Athènes'' e ``Madonna dal collo lungo'' diventa ``Die Madonna mit dem langen Hals'', e in entrambi i casi BM25 porta l'artista giusto al primo posto. Con queste traduzioni BM25 da solo raggiunge lo stesso Hit@5 della fusione ibrida e ordina meglio le prime posizioni. La fusione ibrida resta comunque la scelta del sistema, perché sulle domande visive è superiore (Hit@5 0,667 contro 0,583).
+
+Anche il modello grande però sbaglia. Traduce ``Madonna Sistina'' in francese come ``La Madone de sainte Sibylle'', e BM25 porta in cima le Sibille della Cappella Sistina (``Sibylle (Sixtinische Kapelle)'') invece della ``Sixtinische Madonna'', che con le traduzioni del modello piccolo era al primo posto.
+
+\section{Analisi degli errori del retrieval}
+\label{sec:errori}
+
+Il dettaglio per domanda (\texttt{tables/valutazione\_dettaglio\_domande\_gemma3-4b.csv}) mostra le cause principali di errore e l'effetto di BM25.
+\begin{itemize}
+  \item \textbf{L'opera c'è, ma il retriever semantico non la trova.} Era la causa più frequente nella prima versione del sistema. Cercando i titoli nel corpus si trovano quasi tutte le opere delle domande fallite: la Scuola di Atene come tre arazzi intitolati ``L'École d'Athènes'', la Madonna dal collo lungo come ``Madonna mit dem langen Hals'', il Cristo morto come ``The Dead Christ'', l'Estasi di Santa Teresa con il titolo italiano ``Estasi di santa Teresa d'Avila'', il soffitto di Würzburg come ``Ceiling fresco in the Kaisersaal of the Würzburger Residenz''. Nessuna di queste schede compariva tra le prime 10 del retriever semantico: un embedding rappresenta il significato complessivo di una scheda e tra migliaia di Madonne e Cristi deposti il nome esatto di un'opera pesa poco. BM25 con traduzione risolve una parte di questi casi e porta tra le prime tre proprio l'opera cercata: la ``Sixtinische Madonna'' (al primo posto; il retriever semantico trovava solo un'altra opera di Raffaello al terzo), ``The Dead Christ'' di Mantegna e il dettaglio dell'Assunzione di Correggio.
+  \item \textbf{La traduzione del modello piccolo non è affidabile.} La Scuola di Atene resta introvabile: nel corpus c'è solo con il titolo francese, e il modello traduce la domanda in francese come ``Quelqu'un a peint La Scuola della filosofia?''. La Madonna dal collo lungo, che in una prova era stata tradotta correttamente e trovata al primo posto, in un'altra esecuzione è diventata ``Long-necked Dove'' e ``Poule à cou long''. Con il modello da 12 miliardi entrambe le traduzioni sono corrette (sezione~\ref{sec:confronto}).
+  \item \textbf{La traduzione può anche peggiorare.} Per la Galleria Farnese, il soffitto di Würzburg e la Nascita di Venere, BM25 sulla sola domanda italiana trova l'artista giusto, mentre con la traduzione no: le parole aggiunte dalle quattro traduzioni (``ceilings'', ``plafonds'', ``Decken''\ldots) diluiscono il peso del nome raro che bastava da solo a trovare l'opera.
+  \item \textbf{Il soggetto domina sull'autore.} Per ``L'Assunzione della Vergine nella cupola del Duomo di Parma'' il retriever semantico trova assunzioni e cupole di Tiepolo: l'embedding cattura il soggetto iconografico, che è condiviso da molti artisti, e nella fusione ibrida questi risultati prevalgono su quello di BM25.
+  \item \textbf{I concetti stilistici non sono nelle schede.} Domande come ``ritratti di viaggiatori inglesi del Grand Tour'' (Batoni) richiederebbero di sapere chi erano i viaggiatori ritratti, un'informazione che le schede non contengono.
 \end{itemize}
 
 \section{Ricerca da immagine a immagine}
@@ -626,67 +685,138 @@ Immagine $\rightarrow$ immagine (300 opere) & 0,500 & 0,693 & 0,583 \\
 
 In metà dei casi l'opera più simile è dello stesso artista e nel 69\% dei casi ce n'è una tra le prime cinque. Il risultato va letto con cautela: una parte del successo viene da serie omogenee (per esempio le vedute incise di Canaletto o le Carceri di Piranesi, simili tra loro anche per formato e tecnica), mentre per i dipinti il modello riconosce più facilmente il genere che l'autore (figura~\ref{fig:esempio_immagine}).
 
-\section{Le risposte generate}
+\section{Le risposte generate su CPU}
 
-Per sei domande fattuali si è eseguita la catena completa. Le risposte, con le fonti, sono in \texttt{tables/risposte\_generate.md}. Sono stati misurati automaticamente il tempo di risposta, la presenza di citazioni valide (cioè riferite a fonti effettivamente presenti nel contesto) e la presenza del nome dell'artista atteso.
+Nella prima fase, su CPU, si è eseguita la catena completa con \texttt{gemma3:4b} per sei domande fattuali, nella versione con la fusione ibrida. Le risposte, con le fonti, sono in \texttt{tables/risposte\_gemma3-4b\_cpu.md}. Sono stati misurati automaticamente il tempo di risposta, la presenza di citazioni valide (cioè nella forma [$n$] o [B$n$] e riferite a fonti effettivamente presenti nel contesto) e la presenza del nome dell'artista atteso.
 
 \begin{table}[H]
 \centering
-\caption{Controlli automatici sulle risposte generate da \texttt{gemma3:4b}.}
+\caption{Controlli automatici sulle risposte generate da \texttt{gemma3:4b} con la fusione ibrida.}
 \label{tab:generazione}
 \begin{tabularx}{\textwidth}{Y r r c c}
 \toprule
 Domanda & Secondi & Citazioni & Citazioni valide & Artista nominato \\
 \midrule
-Chi ha dipinto la Scuola di Atene? & 108 & 2 & sì & sì \\
-Studi anatomici e disegni di Leonardo & 124 & 8 & sì & sì \\
-Il Giudizio Universale della Cappella Sistina & 123 & 5 & sì & sì \\
-Le Carceri d'invenzione & 131 & 16 & sì & sì \\
-Affreschi nella Cappella degli Scrovegni & 124 & 4 & sì & sì \\
-La Madonna Sistina & 118 & 14 & sì & sì \\
+Chi ha dipinto la Scuola di Atene? & 100 & 1 & sì & \textbf{no} \\
+Studi anatomici e disegni di Leonardo & 113 & 14 & sì & sì \\
+Il Giudizio Universale della Cappella Sistina & 116 & 6 & sì & sì \\
+Le Carceri d'invenzione & 120 & 7 & sì & sì \\
+Affreschi nella Cappella degli Scrovegni & 134 & 11 & sì & sì \\
+La Madonna Sistina & 108 & 7 & sì & sì \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Il tempo medio è di \textbf{121 secondi} per risposta, quasi tutto speso dal modello per leggere le tre immagini; una domanda per immagine ne richiede circa 150. Tutte le risposte citano solo fonti esistenti e nominano l'artista atteso. I controlli automatici, però, non bastano: la revisione manuale delle risposte mostra errori che nessuna delle due metriche rileva.
+Il tempo medio è di \textbf{115 secondi} per risposta, quasi tutto speso dal modello per leggere le tre immagini; una domanda per immagine ne richiede circa 150, la traduzione per BM25 circa 4. Tutte le citazioni numeriche si riferiscono a fonti esistenti e cinque risposte su sei nominano l'artista atteso. La revisione manuale mostra però che i controlli automatici non bastano.
 \begin{itemize}
-  \item \textbf{Contesto sbagliato, risposta contraddittoria.} Per la Scuola di Atene, che il retrieval non ha trovato (è nel corpus solo come arazzi con il titolo francese), il modello scrive correttamente che l'ha dipinta Raffaello, citando una biografia, e subito dopo che ``più precisamente'' l'ha dipinta Giorgio de Chirico, mescolando un frammento della biografia di de Chirico. Invece di dichiarare che il contesto non basta, come chiede il prompt, il modello cerca di usarlo comunque.
-  \item \textbf{Dettagli inventati.} Il modello colloca l'Herzog Anton Ulrich Museum a Lipsia (è a Braunschweig), definisce Mantegna un artista ``del XVIII secolo'' e descrive la scena di Gioacchino cacciato dal tempio di Giotto come ``l'espulsione di Giacobbe da parte di suo padre Etano''. Sono \emph{allucinazioni}~\cite{ji2023hallucination}: informazioni plausibili che non vengono dal contesto, ma dalla conoscenza imperfetta di un modello piccolo.
-  \item \textbf{Elenco invece di risposta.} Quando le fonti sono eterogenee, il modello tende a descrivere le cinque opere una per una invece di rispondere alla domanda; per la Madonna Sistina l'unica scheda pertinente è la quinta, e la risposta arriva solo in fondo.
-  \item \textbf{Uso corretto delle immagini e delle attribuzioni.} Nelle risposte su Leonardo e sul Giudizio Universale il modello descrive in modo pertinente il contenuto delle immagini (uno studio anatomico di testa e spalle, un dettaglio dei dannati) e riporta che l'attribuzione è ``derivata o incerta'' quando la scheda lo indica.
+  \item \textbf{Il retrieval migliore si vede nelle risposte.} Nella prima versione del sistema, senza BM25, la scheda della ``Sixtinische Madonna'' arrivava al modello solo in quinta posizione e la risposta descriveva per prima un'incisione di Tiepolo. Con la fusione ibrida la scheda è la prima e la risposta inizia correttamente: la Madonna Sistina è ``attribuita a Raffaello Santi [1]'' ed è ``una stampa derivata da un dipinto originale'', come indica l'attribuzione della scheda.
+  \item \textbf{Contesto sbagliato, risposta sbagliata.} Per la Scuola di Atene, che il retrieval non trova, il modello risponde con una sola frase: è stata dipinta ``dalla Scuola di Giorgione [3]'', confondendo il titolo di una scheda con un autore. Nella prima versione aveva scritto che l'aveva dipinta Raffaello e subito dopo Giorgio de Chirico. In entrambi i casi, invece di dichiarare che il contesto non basta, come chiede il prompt, il modello cerca di usarlo comunque.
+  \item \textbf{Dettagli inventati.} La scheda [1] su Leonardo si intitola ``Anatomische Studien'', ma il modello la presenta come il celebre ``Uomo Vitruviano'', che non è nel corpus. Scrive che la prima edizione delle Carceri ``fu stampata in soli 30 esemplari'', un dato che non compare in nessuna fonte, e nomina per la Madonna Sistina santi che non ci sono (San Pietro e San Simone, invece di San Sisto e Santa Barbara). Sono \emph{allucinazioni}~\cite{ji2023hallucination}: informazioni plausibili che non vengono dal contesto, ma dalla conoscenza imperfetta di un modello piccolo. Nella prima versione il modello aveva anche collocato l'Herzog Anton Ulrich Museum a Lipsia (è a Braunschweig) e definito Mantegna un artista del XVIII secolo.
+  \item \textbf{Fonti confuse e citazioni non valide.} Il modello attribuisce la biografia di Piranesi a ``Marcantonio Raimondi [B2]'', che è solo l'autore di un altro frammento, e nella risposta sul Giudizio Universale usa citazioni come ``[Giotto]'' o ``[Luca Giordano]'' invece dei numeri: il controllo automatico non le riconosce come citazioni e quindi non le conta tra quelle non valide.
+  \item \textbf{Uso corretto delle immagini e del contesto.} Nelle risposte sul Giudizio Universale, sulle Carceri e sugli Scrovegni il modello descrive in modo pertinente il contenuto delle immagini (un dannato trascinato all'inferno, scale e passaggi delle prigioni) e usa correttamente le biografie, per esempio citando il giudizio di Marguerite Yourcenar sulle Carceri riportato nella biografia di Piranesi.
 \end{itemize}
 
-In sintesi, quando il retrieval porta le schede giuste le risposte sono generalmente corrette, citate e arricchite dalla lettura delle immagini; quando non le porta, il modello da 4 miliardi di parametri non è abbastanza affidabile da riconoscerlo.
+In sintesi, quando il retrieval porta le schede giuste le risposte sono generalmente pertinenti, citate e arricchite dalla lettura delle immagini, anche se contengono dettagli inventati; quando non le porta, il modello da 4 miliardi di parametri non è abbastanza affidabile da riconoscerlo.
+
+\section{Un generatore più grande e un LLM come giudice}
+\label{sec:giudice}
+
+Con la GPU esterna il tempo di risposta scende da circa due minuti a pochi secondi. Diventa quindi possibile valutare la generazione su tutte le 32 domande e con due generatori, \texttt{gemma3:4b} e \texttt{gemma3:12b}. Ogni modello usa anche le proprie traduzioni per BM25, quindi i due ricevono contesti in parte diversi: il confronto riguarda il sistema completo, non solo il generatore.
+
+\subsection{Il giudice}
+
+Rivedere a mano 64 risposte con le loro fonti richiede molto tempo. Si è quindi usato un secondo LLM come giudice (\emph{LLM-as-a-judge}~\cite{zheng2023judging}), con lo script \texttt{6\_giudice.py}. Per ogni risposta il giudice riceve la domanda, il contesto testuale dato al generatore (schede e biografie) e la risposta. Restituisce in formato JSON tre voti da 1 a 5 e l'elenco delle affermazioni non supportate:
+\begin{itemize}
+  \item \textbf{fedeltà}: ogni affermazione è sostenuta dal contesto;
+  \item \textbf{pertinenza}: la risposta affronta la domanda, oppure dichiara che il contesto non basta;
+  \item \textbf{citazioni}: le fonti citate sostengono davvero ciò a cui sono attaccate.
+\end{itemize}
+Tre scelte riducono le distorsioni note di questo metodo:
+\begin{itemize}
+  \item il giudice, \texttt{qwen3:14b}~\cite{yang2025qwen3}, è di una \textbf{famiglia diversa} dal generatore, perché un modello tende a preferire i testi prodotti da sé stesso~\cite{panickssery2024llm};
+  \item il giudice non sa quale modello ha scritto la risposta;
+  \item il giudizio è solo rispetto al contesto: un'informazione vera ma assente dalle fonti conta come non supportata, perché è proprio ciò che un sistema RAG dovrebbe evitare.
+\end{itemize}
+Il giudice lavora solo sul testo e non vede le immagini. Il prompt gli chiede quindi di non penalizzare le descrizioni del contenuto visivo, a meno che contraddicano le schede. Giudice e generatore non stanno insieme nei 16 GB della GPU, perciò si eseguono in sequenza: prima tutte le risposte, poi tutti i giudizi.
+
+\subsection{Quanto ci si può fidare del giudice}
+
+Prima di usare i voti, si è confrontato il giudice con una verifica manuale di 16 risposte, dieci di \texttt{gemma3:12b} e sei di \texttt{gemma3:4b}. Ogni affermazione è stata controllata sul contesto e la fedeltà è stata valutata con la stessa scala (\texttt{tables/giudizio\_verifica\_manuale.csv}).
+
+\begin{table}[H]
+\centering
+\caption{Accordo tra il voto di fedeltà del giudice e la verifica manuale, su 16 risposte.}
+\label{tab:calibrazione}
+\begin{tabular}{l r r r r}
+\toprule
+Giudice & Spearman & \makecell[r]{Voto\\uguale} & \makecell[r]{Entro\\1 punto} & \makecell[r]{Differenza\\media} \\
+\midrule
+\texttt{qwen3:14b} senza ragionamento & 0,61 & 4 & 11 & $-1{,}19$ \\
+\texttt{qwen3:14b} con ragionamento & \textbf{0,75} & 4 & \textbf{12} & $-1{,}06$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Il ragionamento serve.} La prima versione del giudice rispondeva subito, senza ragionare. Così segnalava come non supportate anche frasi copiate alla lettera dalle schede e penalizzava le descrizioni delle immagini. Con il ragionamento di \texttt{qwen3} attivo prima del voto, la correlazione con la verifica manuale sale da 0,61 a 0,75 (tabella~\ref{tab:calibrazione}). In una prova il ragionamento non terminava e lasciava vuota la risposta. Per questo sono stati aggiunti un limite di token e un secondo tentativo senza ragionamento, che nell'esecuzione finale non è mai servito.
+  \item \textbf{Il giudice è severo, ma non indulgente.} In media dà un punto in meno della verifica manuale e non dà mai un voto più alto. Tende a considerare non supportate le frasi presenti nel contesto ma fuori tema, come le notizie su Mantegna nella risposta sugli Scrovegni, e quelle che riassumono più schede. I voti assoluti vanno quindi letti come prudenziali. Il confronto tra i generatori è più affidabile, perché la stessa severità vale per entrambi: sulle 16 risposte, la differenza media tra i due modelli è di circa un punto sia nella verifica manuale sia nel giudice.
+  \item \textbf{Le invenzioni reali vengono trovate.} Tutte le invenzioni individuate a mano hanno ricevuto un voto di fedeltà pari a 2: la Venere di Milo e il ``manierismo'' nella risposta sulla Venere di Urbino, santa Rosa da Lima nella Madonna Sistina, le stampe di Del Medico e Suntach attribuite a Marcantonio.
+\end{itemize}
+
+\subsection{Risultati}
+
+\begin{table}[H]
+\centering
+\caption{Generazione sulle 32 domande, su GPU. Le prime tre colonne sono controlli automatici, le ultime quattro i voti del giudice (da 1 a 5) e la quota di risposte senza nessuna affermazione non supportata.}
+\label{tab:giudice}
+\begin{tabular}{l r r r r r r r}
+\toprule
+Generatore & Secondi & \makecell[r]{Citaz.\\valide} & \makecell[r]{Artista\\nominato} & Fedeltà & \makecell[r]{Perti-\\nenza} & Citazioni & \makecell[r]{Senza\\aggiunte} \\
+\midrule
+\texttt{gemma3:4b} & 3,2 & 97\% & 72\% & 2,50 & 3,75 & 3,22 & 3\% \\
+\texttt{gemma3:12b} & 5,6 & 100\% & 88\% & \textbf{3,88} & \textbf{4,81} & \textbf{4,19} & \textbf{44\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Tempi.} Sulla GPU \texttt{gemma3:4b} risponde in 3,2 secondi invece di 115, circa 35 volte più velocemente; \texttt{gemma3:12b}, tre volte più grande, in 5,6 secondi. Il giudice richiede circa 10 secondi per risposta, quasi tutti di ragionamento.
+  \item \textbf{Il modello più grande è migliore su tutte le misure} (tabella~\ref{tab:giudice}). La differenza più netta è nella fedeltà: il 44\% delle risposte di \texttt{gemma3:12b} non contiene nessuna affermazione non supportata, contro il 3\% di \texttt{gemma3:4b}. Il giudice dà il voto massimo di fedeltà a 13 risposte su 32 del modello grande e a una sola del piccolo. Il risultato non dipende dalla configurazione del giudice: senza ragionamento la fedeltà media era 1,94 contro 3,97.
+  \item \textbf{Retrieval e generatore insieme.} Per la Scuola di Atene il sistema con \texttt{gemma3:12b} trova il disegno ``Polydoro da Caravaggio als Maurergeselle im Vatikan beobachtet Raphael, der an seinem Fresko \emph{Die Schule von Athen} arbeitet''. La risposta dice con precisione che nel contesto c'è un'opera che mostra Raffaello al lavoro sull'affresco [3], senza aggiungere altro. Per la Madonna dal collo lungo, tradotta correttamente, la risposta riceve il voto massimo.
+  \item \textbf{Gli errori che restano.} Il modello grande non inventa quasi più autori o soggetti, ma a volte aggiunge conoscenze proprie presentandole come tratte dalle fonti. Data il Trionfo di Galatea ``tra il 1511 e il 1512 [B1]'', ma la biografia citata, di Sebastiano del Piombo, non lo dice. Scrive che le stampe di Marcantonio Raimondi ``furono spesso ispirate a disegni di Raffaello [B2]'', ma Marcantonio non compare nel contesto. Sono informazioni vere, ma non verificabili dalle fonti. L'altro errore frequente è la citazione sbagliata: i dati della scheda di Paolina Borghese sono citati come [B1] invece di [3], e le biografie di Bellotto e di Sebastiano del Piombo come fonti di opere di Pannini e Piranesi.
+\end{itemize}
 
 
 % ==================================================================
 \chapter{Conclusioni}
 % ==================================================================
 
-Il progetto ha realizzato un sistema RAG multimodale completo sulla storia dell'arte italiana, eseguito interamente su un portatile senza GPU e con strumenti gratuiti: 8\,140 opere di 65 artisti, provenienti da 96 istituzioni di 25 paesi, e 698 frammenti di biografia, interrogabili in italiano con domande testuali o con immagini.
+Il progetto ha realizzato un sistema RAG multimodale completo sulla storia dell'arte italiana, sviluppato su un portatile senza GPU, poi esteso con una GPU esterna, e basato solo su strumenti gratuiti: 8\,140 opere di 65 artisti, provenienti da 96 istituzioni di 25 paesi, e 698 frammenti di biografia, interrogabili in italiano con domande testuali o con immagini.
 
 Quattro risultati meritano di essere sottolineati.
 \begin{itemize}
   \item \textbf{La scelta dell'ambito è un problema di dati, non solo di dimensione.} Il filtro più ovvio (il paese) avrebbe prodotto un corpus di fotografie d'archivio moderne; partire dagli artisti e verificare ogni record con gli identificatori di autorità ha prodotto un corpus coerente con l'obiettivo, eliminando il 12\% di record di omonimi.
-  \item \textbf{Testo e immagini sono complementari.} Le domande fattuali si risolvono con il testo, quelle visive con le immagini; la fusione RRF ottiene il Hit@5 più alto (0,625) senza dover scegliere a priori quale modalità usare.
-  \item \textbf{Il retrieval denso fatica con i nomi propri.} Molte opere famose sono nel corpus ma non vengono trovate quando la domanda le nomina, soprattutto se il titolo della scheda è in un'altra lingua.
-  \item \textbf{Il generatore è l'anello debole.} Un modello da 4 miliardi di parametri su CPU legge le immagini e cita le fonti, ma richiede due minuti per risposta e, con un contesto non pertinente, mescola le fonti invece di ammettere di non sapere.
+  \item \textbf{Testo e immagini sono complementari.} Le domande fattuali si risolvono con il testo, quelle visive con le immagini; la fusione RRF permette di usare entrambe senza scegliere a priori quale modalità usare.
+  \item \textbf{Il retrieval semantico fatica con i nomi propri.} Molte opere famose sono nel corpus ma il retriever semantico non le trova quando la domanda le nomina, soprattutto se il titolo della scheda è in un'altra lingua. Aggiungere BM25 sulla domanda tradotta porta il Hit@5 da 0,625 a 0,656 e l'MRR da 0,459 a 0,517, e recupera opere precise come la Madonna Sistina e il Cristo morto. Con le traduzioni del modello da 12 miliardi il Hit@5 sale a 0,750: la qualità della traduzione conta quanto il retriever.
+  \item \textbf{Il generatore conta quanto il retrieval.} Un modello da 4 miliardi di parametri su CPU legge le immagini e cita le fonti, ma richiede circa due minuti per risposta e aggiunge spesso dettagli inventati. Con la GPU esterna il modello da 12 miliardi risponde in circa 6 secondi. Secondo il giudice, il 44\% delle sue risposte non contiene nessuna affermazione non supportata, contro il 3\% del modello piccolo. Resta però la tendenza ad aggiungere conoscenze proprie e a citare la fonte sbagliata.
 \end{itemize}
 
 \section{Limiti}
 \begin{itemize}
   \item Il corpus è \textbf{sbilanciato}: l'Albertina fornisce il 43\% delle opere, l'Ottocento e il Novecento sono quasi assenti per ragioni di diritto d'autore, molte opere celebri sono presenti solo come stampe, fotografie o dettagli.
   \item Due schede su tre non hanno descrizione; l'anno è ricostruito con un'euristica e talvolta indica l'inizio di un intervallo.
-  \item L'insieme di test è piccolo (32 domande) e scritto dagli stessi autori del sistema; il criterio di rilevanza (l'artista, non l'opera) è semplificato.
-  \item La valutazione delle risposte è limitata a sei domande, a causa del tempo di generazione su CPU.
+  \item L'insieme di test è piccolo (32 domande) e scritto dagli stessi autori del sistema; il criterio di rilevanza (l'artista, non l'opera) è semplificato; il prompt di traduzione e il peso di BM25 sono stati scelti sulle stesse domande, e le traduzioni non sono perfettamente ripetibili.
+  \item La valutazione delle 64 risposte si basa su un LLM giudice. Il giudice è stato verificato a mano solo su 16 risposte, dagli stessi autori del sistema; è più severo della verifica manuale e non vede le immagini.
 \end{itemize}
 
 \section{Sviluppi possibili}
 \begin{itemize}
-  \item \textbf{Un retrieval ibrido}: aggiungere alla ricerca semantica una ricerca per parole chiave (BM25) sui titoli e sulle schede, fusa con la stessa RRF, per trovare le opere citate per nome che oggi il retriever denso perde (Scuola di Atene, Madonna dal collo lungo, Cristo morto).
-  \item \textbf{Un generatore più capace}: un modello vision più grande (per esempio \texttt{qwen2.5vl:7b}) o, avendo una GPU, uno da 12 miliardi di parametri, per ridurre le allucinazioni e i tempi.
+  \item \textbf{Traduzioni più affidabili}: invece di far tradurre la domanda al modello piccolo, riconoscere le opere nominate e usare i loro titoli ufficiali in tutte le lingue, disponibili su Wikidata (per esempio ``Scuola di Atene'' ha l'etichetta francese ``L'École d'Athènes''), invece di affidarsi solo alla traduzione dell'LLM, che anche con il modello da 12 miliardi può sbagliare (``sainte Sibylle'').
+  \item \textbf{Un retrieval adattivo}: dare a BM25 un peso maggiore quando la domanda nomina un'opera e alle immagini quando descrive un aspetto visivo, invece di usare pesi uguali per tutte le domande.
+  \item \textbf{Un giudice multimodale}: un giudice capace di vedere le immagini potrebbe valutare anche le descrizioni visive, oggi escluse dal giudizio.
+  \item \textbf{Citazioni verificate}: confrontare automaticamente ogni frase con la fonte che cita, per correggere le citazioni sbagliate, che sono l'errore più frequente del modello da 12 miliardi.
   \item \textbf{Un passo di verifica}: chiedere al modello, prima di rispondere, se il contesto contiene davvero l'informazione richiesta, oppure filtrare le fonti con una soglia di similarità, per rispondere ``non lo so'' quando il retrieval fallisce.
-  \item \textbf{Un re-ranker} (\emph{cross-encoder}) dopo la fusione, che riordini le opere confrontando direttamente domanda e scheda, e una fusione pesata in base al tipo di domanda.
+  \item \textbf{Un re-ranker} (\emph{cross-encoder}) dopo la fusione, che riordini le opere confrontando direttamente domanda e scheda.
   \item \textbf{Arricchire le schede}: generare con il modello vision una descrizione testuale di ogni immagine e indicizzarla, così da rendere ricercabile nel testo anche ciò che oggi è solo nell'immagine.
   \item \textbf{Ampliare il corpus} con altri artisti o un limite più alto per artista: il portatile gestisce senza problemi un corpus due o tre volte più grande, perché il costo dell'indicizzazione cresce linearmente e quello delle risposte non dipende dalla dimensione del corpus.
 \end{itemize}

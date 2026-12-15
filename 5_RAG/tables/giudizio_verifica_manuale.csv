@@ -1,0 +1,17 @@
+generatore,domanda,fedelta_manuale,fedelta_giudice,fedelta_giudice_senza_ragionamento,nota
+gemma3:12b,Chi ha dipinto la Scuola di Atene?,5,5,5,identifica correttamente il disegno di Raffaello al lavoro sull'affresco
+gemma3:12b,Paolina Borghese e la scultura neoclassica in marmo,4,3,2,"contenuto nelle schede, ma citato come [B1] invece di [3]"
+gemma3:12b,"Paesaggi selvaggi con rocce, alberi spezzati e banditi",4,3,1,contenuto corretto; Tiziano citato con la biografia di Segantini [B1]
+gemma3:12b,Vedute di Roma antica con rovine e monumenti,5,4,2,descrizioni fedeli; citazioni [B1]/[B2] a biografie non pertinenti
+gemma3:12b,Ritratti di viaggiatori inglesi del Grand Tour a Roma,4,3,3,una deduzione non supportata (Dillon viaggiatore del Grand Tour)
+gemma3:12b,Il Giudizio Universale della Cappella Sistina,5,3,5,tutto nelle schede
+gemma3:12b,"Le Carceri d'invenzione, incisioni di architetture immaginarie",5,4,4,tutto nella biografia di Piranesi
+gemma3:12b,Il Trionfo di Galatea alla Farnesina,3,2,2,date 1511-1512 e collaborazione di Sebastiano non nel contesto
+gemma3:12b,Stampe di Marcantonio tratte da invenzioni di Raffaello,3,2,3,Marcantonio e il Parnaso non sono nel contesto
+gemma3:12b,Affreschi nella Cappella degli Scrovegni a Padova,4,2,4,frasi su Mantegna presenti nella biografia ma fuori tema
+gemma3:4b,Paesaggi alpini dipinti con la tecnica divisionista,4,2,1,frasi copiate dalle schede e dalla biografia di Segantini
+gemma3:4b,Venere di Urbino e la pittura veneziana del Cinquecento,2,2,1,"inventa Venere di Milo, manierismo, giglio e ape"
+gemma3:4b,L'Assunzione della Vergine nella cupola del Duomo di Parma,4,1,5,descrive opere del contesto ma non risponde (Correggio assente)
+gemma3:4b,Il Cristo morto in scorcio,4,3,1,quasi tutto nelle schede; 'Verleger' tradotto 'verger'
+gemma3:4b,La Madonna Sistina,2,2,1,"santi sbagliati, santa Rosa da Lima inventata, biografia di Giunta mescolata"
+gemma3:4b,Stampe di Marcantonio tratte da invenzioni di Raffaello,2,2,1,attribuisce a Marcantonio stampe di Del Medico e Suntach

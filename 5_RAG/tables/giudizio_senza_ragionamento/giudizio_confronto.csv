@@ -1,0 +1,7 @@
+generatore,domande,fedelta,pertinenza,citazioni,risposte senza aggiunte
+gemma3:4b,tutte (32),1.94,4.41,3.28,0.062
+gemma3:4b,fattuale (20),2.1,4.45,3.7,0.1
+gemma3:4b,visiva (12),1.67,4.33,2.58,0.0
+gemma3:12b,tutte (32),3.97,4.88,4.66,0.531
+gemma3:12b,fattuale (20),4.1,4.9,4.85,0.55
+gemma3:12b,visiva (12),3.75,4.83,4.33,0.5

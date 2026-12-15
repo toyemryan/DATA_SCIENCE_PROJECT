@@ -125,6 +125,7 @@ def clean_record(r: dict, authority: set[str]) -> dict:
         "doc_id": r["id"], "record_id": r["id"], "tipo_doc": "opera",
         "artista_key": r["_artista"], "artista": a["nome"], "periodo": a["periodo"], "movimento": a["movimento"],
         "titolo": titolo.strip()[:300] or "Senza titolo", "autore": autore.strip()[:200],
+        "titoli_tutte_lingue": " | ".join(dict.fromkeys(_texts(r, ["dcTitleLangAware", "title"])))[:1000],
         "anno": artwork_year(r, a["nascita"]), "descrizione": descr,
         "soggetti": "; ".join(dict.fromkeys(soggetti))[:400], "luoghi": "; ".join(luoghi), "tipo": tipo,
         "istituzione": (r.get("dataProvider") or [""])[0], "paese": (r.get("country") or [""])[0],

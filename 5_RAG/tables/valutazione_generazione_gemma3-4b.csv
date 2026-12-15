@@ -1,0 +1,33 @@
+domanda,tipo,secondi,citazioni,citazioni_valide,artista_nominato
+Chi ha dipinto la Scuola di Atene?,fattuale,6.9,2,True,True
+Studi anatomici e disegni di Leonardo,fattuale,2.7,5,True,True
+Il Giudizio Universale della Cappella Sistina,fattuale,2.7,10,True,True
+"Le Carceri d'invenzione, incisioni di architetture immaginarie",fattuale,3.0,10,True,True
+Affreschi nella Cappella degli Scrovegni a Padova,fattuale,2.9,12,True,True
+La Madonna Sistina,fattuale,2.6,12,True,True
+Venere di Urbino e la pittura veneziana del Cinquecento,fattuale,4.2,5,True,True
+L'Assunzione della Vergine nella cupola del Duomo di Parma,fattuale,2.4,9,True,False
+Paolina Borghese e la scultura neoclassica in marmo,fattuale,3.4,5,True,True
+Estasi di Santa Teresa e la scultura barocca romana,fattuale,2.0,1,True,True
+Le Nozze di Cana e i grandi banchetti con architetture,fattuale,3.1,13,True,False
+Gli amori degli dei nella Galleria Farnese,fattuale,3.3,18,True,False
+Madonna dal collo lungo,fattuale,2.4,5,True,False
+Ritratti di Cosimo I de' Medici e della corte medicea,fattuale,3.5,8,True,True
+Il Cristo morto in scorcio,fattuale,3.7,17,True,False
+La Nascita di Venere e la Primavera,fattuale,2.4,1,True,True
+Stampe di Marcantonio tratte da invenzioni di Raffaello,fattuale,3.2,6,True,True
+Il Trionfo di Galatea alla Farnesina,fattuale,4.6,13,True,False
+"Il Bacio, pittura romantica dell'Ottocento",fattuale,3.1,9,True,True
+Affreschi di soffitti con cieli luminosi a Würzburg,fattuale,4.3,7,True,False
+Vedute del Canal Grande e del ponte di Rialto a Venezia,visiva,2.6,12,True,True
+Vedute di Roma antica con rovine e monumenti,visiva,4.2,9,True,True
+Vedute di Dresda e di Varsavia,visiva,2.8,7,True,True
+Ritratti femminili a pastello del Settecento,visiva,2.9,4,True,True
+"Scene di vita quotidiana veneziana, pittura di genere del Settecento",visiva,3.1,7,False,True
+"Paesaggi selvaggi con rocce, alberi spezzati e banditi",visiva,3.0,5,True,True
+Ritratti di viaggiatori inglesi del Grand Tour a Roma,visiva,2.6,6,True,False
+Dinamismo e velocità nella pittura futurista,visiva,3.1,8,True,True
+Ritratti con volti e colli allungati,visiva,2.2,6,True,False
+Piazze metafisiche deserte con manichini e portici,visiva,3.4,6,True,True
+Paesaggi alpini dipinti con la tecnica divisionista,visiva,2.6,10,True,True
+Paesaggio con temporale nel Rinascimento veneziano,visiva,2.3,10,True,True
